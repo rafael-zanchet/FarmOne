@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "test": "node scripts/test-production.mjs",
+    "test": "npm run db:migrate && node scripts/test-production.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
     "start": "next start",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -18,6 +19,7 @@
   "dependencies": {
     "@next/env": "^16.2.12",
     "next": "16.2.12",
+    "nodemailer": "^11.4.0",
     "pg": "^8.23.1",
     "react": "^19.0.0",
     "react-confetti": "^6.4.0",
