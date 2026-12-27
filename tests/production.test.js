@@ -84,14 +84,82 @@ async function waitForConfirmationEmail(email, ignoredMessageIds = new Set()) {
 }
 
 describe("production server", () => {
-  it("serves the construction page", async () => {
+  it("serves the financial dashboard", async () => {
     const response = await fetch(`${baseUrl}/`);
     const html = await response.text();
 
     expect(response.status).toBe(200);
-    expect(html).toContain("Controle Agropecuario FarmOne");
-    expect(html).toContain("Tudo que você precisa saber da sua fazenda.");
-    expect(html).toContain("Em Construção");
+    expect(html).toContain("Controle financeiro ERP");
+    expect(html).toContain("Receitas");
+    expect(html).toContain("Despesas");
+    expect(html).toContain("Saldo atual");
+  });
+
+  it("creates, updates, filters and deletes a financial transaction", async () => {
+    const description = `Venda de integração ${randomUUID()}`;
+    const created = await fetch(`${baseUrl}/api/v1/transactions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        description,
+        category: "Vendas",
+        amount: 1250.75,
+        type: "income",
+        paymentMethod: "PIX",
+        costCenter: "Comercial",
+        bankAccount: "Conta principal",
+        date: "2026-12-27",
+      }),
+    });
+    expect(created.status).toBe(201);
+    const createdBody = await created.json();
+    const id = createdBody.transaction.id;
+
+    try {
+      const filtered = await fetch(
+        `${baseUrl}/api/v1/transactions?type=income&category=Vendas&from=2026-12-01&to=2026-12-31`,
+      );
+      expect(filtered.status).toBe(200);
+      const filteredBody = await filtered.json();
+      expect(
+        filteredBody.transactions.some((transaction) => transaction.id === id),
+      ).toBe(true);
+
+      const updated = await fetch(`${baseUrl}/api/v1/transactions/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...createdBody.transaction,
+          amount: 1300.25,
+          costCenter: "Comercial atualizado",
+        }),
+      });
+      expect(updated.status).toBe(200);
+      const updatedBody = await updated.json();
+      expect(updatedBody.transaction.amount).toBe(1300.25);
+      expect(updatedBody.transaction.costCenter).toBe("Comercial atualizado");
+
+      const invalid = await fetch(`${baseUrl}/api/v1/transactions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          description: "",
+          category: "",
+          amount: 0,
+          type: "expense",
+        }),
+      });
+      expect(invalid.status).toBe(400);
+    } finally {
+      await fetch(`${baseUrl}/api/v1/transactions/${id}`, {
+        method: "DELETE",
+      });
+    }
+
+    const missing = await fetch(`${baseUrl}/api/v1/transactions/${id}`, {
+      method: "DELETE",
+    });
+    expect(missing.status).toBe(404);
   });
 
   it("returns 404 for an unknown route", async () => {
