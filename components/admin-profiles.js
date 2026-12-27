@@ -4,8 +4,16 @@ import { useEffect, useState } from "react";
 import AdminNavigation from "./admin-navigation.js";
 
 const permissionOptions = [
-  { value: "users.manage", label: "Administrar usuários" },
-  { value: "profiles.manage", label: "Administrar perfis" },
+  {
+    value: "users.manage",
+    label: "Administrar usuários",
+    description: "Consultar contas, alterar perfis e excluir usuários.",
+  },
+  {
+    value: "profiles.manage",
+    label: "Administrar perfis",
+    description: "Criar, editar e excluir perfis de acesso.",
+  },
 ];
 
 export default function AdminProfiles() {
@@ -13,6 +21,10 @@ export default function AdminProfiles() {
   const [canManageProfiles, setCanManageProfiles] = useState(false);
   const [message, setMessage] = useState("Carregando perfis...");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const totalUsers = profiles.reduce(
+    (total, profile) => total + profile.user_count,
+    0,
+  );
 
   async function fetchProfiles() {
     const response = await fetch("/api/v1/admin/profiles");
@@ -82,6 +94,7 @@ export default function AdminProfiles() {
     }
 
     setMessage("");
+    setIsSubmitting(true);
     try {
       const response = await fetch(`/api/v1/admin/profiles/${profile.id}`, {
         method: "DELETE",
@@ -98,6 +111,8 @@ export default function AdminProfiles() {
       setMessage("Perfil excluído.");
     } catch {
       setMessage("Não foi possível conectar ao servidor.");
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -108,9 +123,10 @@ export default function AdminProfiles() {
         <div className="admin-heading">
           <div>
             <p className="eyebrow">Administração</p>
-            <h1 id="admin-profiles-title">Perfis de acesso</h1>
+            <h1 id="admin-profiles-title">Perfis e permissões</h1>
             <p className="admin-description">
-              Crie perfis e defina quais áreas cada um pode administrar.
+              Defina o que cada perfil pode acessar. As permissões são aplicadas
+              automaticamente às contas vinculadas.
             </p>
           </div>
         </div>
@@ -120,9 +136,59 @@ export default function AdminProfiles() {
           </p>
         )}
 
+        <section
+          className="permission-overview"
+          aria-labelledby="permission-overview-title"
+        >
+          <div className="admin-panel">
+            <div className="profile-card-heading">
+              <div>
+                <h2 id="permission-overview-title">Permissões disponíveis</h2>
+                <p className="admin-description">
+                  Combine estas permissões para criar cada perfil.
+                </p>
+              </div>
+              <div className="admin-summary" aria-label="Resumo dos perfis">
+                <div>
+                  <strong>{profiles.length}</strong>
+                  <span>perfis</span>
+                </div>
+                <div>
+                  <strong>{totalUsers}</strong>
+                  <span>contas vinculadas</span>
+                </div>
+              </div>
+            </div>
+            <div className="permission-catalog">
+              {permissionOptions.map((permission) => (
+                <article className="permission-card" key={permission.value}>
+                  <span className="permission-card-icon" aria-hidden="true">
+                    {permission.value === "users.manage" ? "U" : "P"}
+                  </span>
+                  <div>
+                    <h3>{permission.label}</h3>
+                    <p>{permission.description}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {canManageProfiles && (
-          <section className="admin-panel" aria-labelledby="new-profile-title">
-            <h2 id="new-profile-title">Novo perfil</h2>
+          <section
+            className="admin-panel profile-create-panel"
+            aria-labelledby="new-profile-title"
+          >
+            <div className="profile-section-heading">
+              <div>
+                <p className="eyebrow">Acesso personalizado</p>
+                <h2 id="new-profile-title">Criar perfil</h2>
+              </div>
+              <p className="admin-description">
+                Escolha um nome e marque somente as permissões necessárias.
+              </p>
+            </div>
             <form
               className="profile-form"
               onSubmit={(event) => saveProfile(event)}
@@ -144,45 +210,70 @@ export default function AdminProfiles() {
                       type="checkbox"
                       value={permission.value}
                     />
-                    {permission.label}
+                    <span>
+                      <strong>{permission.label}</strong>
+                      <small>{permission.description}</small>
+                    </span>
                   </label>
                 ))}
               </fieldset>
               <button disabled={isSubmitting} type="submit">
-                Criar perfil
+                {isSubmitting ? "Salvando..." : "Criar perfil"}
               </button>
             </form>
           </section>
         )}
 
+        <div className="profile-list-heading">
+          <div>
+            <h2>Perfis configurados</h2>
+            <p className="admin-description">
+              Veja as permissões de cada perfil e quantas contas o utilizam.
+            </p>
+          </div>
+        </div>
         <div className="profile-list">
           {profiles.map((profile) => (
             <article className="admin-panel" key={profile.id}>
               <div className="profile-card-heading">
                 <div>
                   <h2>{profile.name}</h2>
-                  <p>
-                    {profile.user_count}{" "}
-                    {profile.user_count === 1 ? "usuário" : "usuários"}
+                  <p className="profile-user-count">
+                    <strong>{profile.user_count}</strong>{" "}
+                    {profile.user_count === 1
+                      ? "conta vinculada"
+                      : "contas vinculadas"}
                   </p>
                 </div>
                 {profile.is_system && (
                   <span className="admin-badge">Padrão do sistema</span>
                 )}
               </div>
-              {profile.is_system ? (
-                <p className="admin-description">{profile.description}</p>
-              ) : !canManageProfiles ? (
+              {profile.is_system ||
+              !canManageProfiles ||
+              !profile.assignable ? (
                 <div className="profile-permission-summary">
                   <p className="admin-description">{profile.description}</p>
-                  <p>
+                  <ul className="profile-permission-list">
                     {permissionOptions
                       .filter((permission) =>
                         profile.permissions.includes(permission.value),
                       )
-                      .map((permission) => permission.label)
-                      .join(", ") || "Sem permissões administrativas"}
-                  </p>
+                      .map((permission) => (
+                        <li key={permission.value}>{permission.label}</li>
+                      ))}
+                    {profile.permissions.length === 0 && (
+                      <li className="permission-none">
+                        Sem permissões administrativas
+                      </li>
+                    )}
+                  </ul>
+                  {canManageProfiles && !profile.is_system && (
+                    <p className="permission-notice">
+                      Este perfil inclui permissões que você não possui e não
+                      pode ser editado por você.
+                    </p>
+                  )}
                 </div>
               ) : (
                 <form
@@ -221,17 +312,21 @@ export default function AdminProfiles() {
                           type="checkbox"
                           value={permission.value}
                         />
-                        {permission.label}
+                        <span>
+                          <strong>{permission.label}</strong>
+                          <small>{permission.description}</small>
+                        </span>
                       </label>
                     ))}
                   </fieldset>
                   <div className="profile-actions">
                     <button disabled={isSubmitting} type="submit">
-                      Salvar alterações
+                      {isSubmitting ? "Salvando..." : "Salvar alterações"}
                     </button>
                     <button
                       className="admin-danger-button"
                       onClick={() => deleteProfile(profile)}
+                      disabled={isSubmitting}
                       type="button"
                     >
                       Excluir perfil
@@ -241,6 +336,11 @@ export default function AdminProfiles() {
               )}
             </article>
           ))}
+          {profiles.length === 0 && !message && (
+            <p className="admin-empty">
+              Nenhum perfil de acesso foi encontrado.
+            </p>
+          )}
         </div>
       </section>
     </main>

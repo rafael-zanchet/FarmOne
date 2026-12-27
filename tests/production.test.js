@@ -114,6 +114,17 @@ describe("production server", () => {
     }
   });
 
+  it("shows the access permissions administration page", async () => {
+    const response = await fetch(`${baseUrl}/admin/perfis`);
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(html).toContain("Perfis e permissões");
+    expect(html).toContain("Permissões disponíveis");
+    expect(html).toContain("Administrar usuários");
+    expect(html).toContain("Administrar perfis");
+  });
+
   it("registers, verifies and authenticates a user with a database session", async () => {
     const email = process.env.TEST_ADMIN_EMAIL;
     expect(email).toBeTruthy();
