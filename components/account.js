@@ -55,6 +55,14 @@ export default function Account() {
       {user && (
         <>
           {(user.isAdministrator ||
+            user.permissions.includes("finance.manage")) && (
+            <p className="account-admin-link">
+              <Link className="text-link" href="/">
+                Controle financeiro
+              </Link>
+            </p>
+          )}
+          {(user.isAdministrator ||
             user.permissions.includes("users.manage")) && (
             <p className="account-admin-link">
               <Link className="text-link" href="/admin/usuarios">

@@ -14,6 +14,11 @@ const permissionOptions = [
     label: "Administrar perfis",
     description: "Criar, editar e excluir perfis de acesso.",
   },
+  {
+    value: "finance.manage",
+    label: "Acessar controle financeiro",
+    description: "Consultar e gerenciar receitas e despesas.",
+  },
 ];
 
 export default function AdminProfiles() {

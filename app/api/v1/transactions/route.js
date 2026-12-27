@@ -1,3 +1,4 @@
+import { authorizeAdminRequest } from "../../../../lib/admin.js";
 import { getPostgresPool } from "../../../../lib/postgres.js";
 
 export const runtime = "nodejs";
@@ -58,6 +59,11 @@ function mapTransaction(row) {
 
 export async function GET(request) {
   try {
+    const access = await authorizeAdminRequest(request, ["finance.manage"]);
+    if (access.response) {
+      return access.response;
+    }
+
     const { searchParams } = new URL(request.url);
     const type = searchParams.get("type");
     const category = searchParams.get("category");
@@ -102,6 +108,19 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  try {
+    const access = await authorizeAdminRequest(request, ["finance.manage"]);
+    if (access.response) {
+      return access.response;
+    }
+  } catch (error) {
+    console.error("Failed to authorize financial transaction creation:", error);
+    return Response.json(
+      { error: "Não foi possível autorizar a operação." },
+      { status: 503 },
+    );
+  }
+
   let body;
   try {
     body = await request.json();

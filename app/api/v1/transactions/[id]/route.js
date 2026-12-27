@@ -1,3 +1,4 @@
+import { authorizeAdminRequest } from "../../../../../lib/admin.js";
 import { getPostgresPool } from "../../../../../lib/postgres.js";
 
 export const runtime = "nodejs";
@@ -27,6 +28,19 @@ function mapTransaction(row) {
 }
 
 export async function PATCH(request, context) {
+  try {
+    const access = await authorizeAdminRequest(request, ["finance.manage"]);
+    if (access.response) {
+      return access.response;
+    }
+  } catch (error) {
+    console.error("Failed to authorize financial transaction update:", error);
+    return Response.json(
+      { error: "Não foi possível autorizar a operação." },
+      { status: 503 },
+    );
+  }
+
   const { id } = await context.params;
   if (!isValidId(id)) {
     return Response.json({ error: "Transação inválida." }, { status: 400 });
@@ -102,6 +116,19 @@ export async function PATCH(request, context) {
 }
 
 export async function DELETE(request, context) {
+  try {
+    const access = await authorizeAdminRequest(request, ["finance.manage"]);
+    if (access.response) {
+      return access.response;
+    }
+  } catch (error) {
+    console.error("Failed to authorize financial transaction deletion:", error);
+    return Response.json(
+      { error: "Não foi possível autorizar a operação." },
+      { status: 503 },
+    );
+  }
+
   const { id } = await context.params;
   if (!isValidId(id)) {
     return Response.json({ error: "Transação inválida." }, { status: 400 });
