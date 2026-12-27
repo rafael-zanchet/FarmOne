@@ -447,6 +447,101 @@ h1 {
   margin-top: 24px;
 }
 
+.permission-overview {
+  margin-top: 24px;
+}
+
+.admin-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-summary > div {
+  display: grid;
+  min-width: 96px;
+  gap: 3px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(24, 49, 45, 0.06);
+  text-align: center;
+}
+
+.admin-summary strong {
+  font-size: 1.15rem;
+}
+
+.admin-summary span {
+  color: rgba(24, 49, 45, 0.72);
+  font-size: 0.72rem;
+}
+
+.permission-catalog {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.permission-card {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid rgba(24, 49, 45, 0.12);
+  border-radius: 9px;
+  background: #f8f9f5;
+}
+
+.permission-card-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 9px;
+  background: rgba(24, 49, 45, 0.1);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.permission-card h3 {
+  margin: 1px 0 5px;
+  font-size: 0.92rem;
+}
+
+.permission-card p {
+  margin: 0;
+  color: rgba(24, 49, 45, 0.72);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.profile-create-panel {
+  margin-top: 20px;
+}
+
+.profile-section-heading,
+.profile-list-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.profile-section-heading .eyebrow {
+  margin-bottom: 7px;
+}
+
+.profile-list-heading {
+  margin-top: 32px;
+}
+
+.profile-list-heading h2 {
+  margin: 0 0 7px;
+  font-size: 1.35rem;
+}
+
 .profile-card-heading {
   display: flex;
   align-items: start;
@@ -458,6 +553,74 @@ h1 {
   margin: 7px 0 0;
   color: rgba(24, 49, 45, 0.72);
   font-size: 0.88rem;
+}
+
+.profile-card-heading .profile-user-count {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.profile-user-count strong {
+  color: #18312d;
+}
+
+.profile-permission-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-permission-list li {
+  padding: 6px 9px;
+  border: 1px solid rgba(24, 49, 45, 0.12);
+  border-radius: 999px;
+  background: rgba(24, 49, 45, 0.05);
+  font-size: 0.8rem;
+}
+
+.profile-permission-list .permission-none {
+  color: rgba(24, 49, 45, 0.72);
+}
+
+.permission-notice {
+  margin: 14px 0 0;
+  color: #8b3c28;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.profile-form fieldset .permission-option {
+  flex: 1 1 245px;
+  align-items: start;
+  padding: 11px;
+  border: 1px solid rgba(24, 49, 45, 0.12);
+  border-radius: 8px;
+  background: #f8f9f5;
+}
+
+.permission-option input {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.permission-option span {
+  display: grid;
+  gap: 4px;
+}
+
+.permission-option strong {
+  font-size: 0.86rem;
+}
+
+.permission-option small {
+  color: rgba(24, 49, 45, 0.72);
+  font-size: 0.76rem;
+  font-weight: 400;
+  line-height: 1.4;
 }
 
 .profile-actions {
@@ -512,6 +675,21 @@ h1 {
 
   .profile-form {
     grid-template-columns: 1fr;
+  }
+
+  .permission-catalog {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-section-heading,
+  .profile-list-heading {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  .profile-card-heading {
+    align-items: start;
+    flex-direction: column;
   }
 
   .profile-form fieldset,
