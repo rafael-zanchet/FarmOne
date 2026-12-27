@@ -17,33 +17,40 @@ Instale as dependencias:
 npm install
 ```
 
-Inicie o servidor de desenvolvimento:
-
-```bash
-npm run dev
-```
-
-Acesse `http://localhost:3000` no navegador.
-
-## Banco de dados local
-
 Copie `.env.example` para `.env.development` e configure uma senha local:
 
 ```bash
 cp .env.example .env.development
 ```
 
-Inicie o PostgreSQL 19.0 e o Mailcatcher no Docker:
+Inicie os servicos e prepare o banco de dados:
 
 ```bash
-docker compose up -d
+npm run dev:services
+npm run db:migrate
 ```
 
-O banco fica disponivel em `localhost:5432`; o Mailcatcher captura emails SMTP
-na porta `1025` e exibe as mensagens em `http://localhost:1080`. As credenciais
-do banco estao em `.env.development`. Os dados persistem no volume
-`postgres_data`. Para parar os servicos sem apagar os dados, execute
-`docker compose down`.
+Inicie o servidor de desenvolvimento:
+
+```bash
+npm run dev
+```
+
+Acesse `http://localhost:3000` no navegador. O Next.js carrega
+`.env.development` automaticamente no modo de desenvolvimento; os servicos
+Docker usam esse mesmo arquivo para configurar as portas locais.
+
+## Banco de dados local
+
+O comando `npm run dev:services` inicia o PostgreSQL 19.0 e o Mailcatcher no
+Docker usando `.env.development`. Configure `POSTGRES_PORT`, `SMTP_PORT` e
+`MAILCATCHER_WEB_PORT` nesse arquivo para escolher as portas publicadas.
+
+Com as portas padrao do exemplo, o banco fica disponivel em `localhost:5432`;
+o Mailcatcher captura emails SMTP na porta `1025` e exibe as mensagens em
+`http://localhost:1080`. As credenciais do banco estao em `.env.development`.
+Os dados persistem no volume `postgres_data`. Para parar os servicos sem
+apagar os dados, execute `npm run dev:services:stop`.
 
 Configure as variaveis `SMTP_*` e `APP_URL` em `.env.development` para o envio
 de confirmacoes. No desenvolvimento, as configuracoes do exemplo enviam os
@@ -73,6 +80,8 @@ credenciais locais acima.
 ## Scripts
 
 - `npm run dev`: inicia o servidor de desenvolvimento
+- `npm run dev:services`: inicia PostgreSQL e Mailcatcher com `.env.development`
+- `npm run dev:services:stop`: para os servicos locais sem apagar os dados
 - `npm run build`: gera a versao de producao
 - `npm run db:migrate`: aplica as migrations do banco de dados
 - `npm test`: aplica a migracao, gera o build e executa os testes E2E no servidor de producao

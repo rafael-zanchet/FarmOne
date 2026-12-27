@@ -5,7 +5,7 @@ services:
     env_file:
       - .env.development
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
     healthcheck:
@@ -17,8 +17,8 @@ services:
     image: sj26/mailcatcher:v0.9.0
     restart: unless-stopped
     ports:
-      - "1025:1025"
-      - "1080:1080"
+      - "${SMTP_PORT:-1025}:1025"
+      - "${MAILCATCHER_WEB_PORT:-1080}:1080"
 
 volumes:
   postgres_data:
