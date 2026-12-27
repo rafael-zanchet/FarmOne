@@ -89,7 +89,7 @@ describe("production server", () => {
     const html = await response.text();
 
     expect(response.status).toBe(200);
-    expect(html).toContain("Controle Agropecuario FarmZero");
+    expect(html).toContain("Controle Agropecuario FarmOne");
     expect(html).toContain("Tudo que você precisa saber da sua fazenda.");
     expect(html).toContain("Em Construção");
   });
@@ -128,8 +128,8 @@ describe("production server", () => {
   it("registers, verifies and authenticates a user with a database session", async () => {
     const email = process.env.TEST_ADMIN_EMAIL;
     expect(email).toBeTruthy();
-    const password = "FarmZero integration password 2026";
-    const managedUserEmail = `farmzero-managed-${randomUUID()}@example.test`;
+    const password = "FarmOne integration password 2026";
+    const managedUserEmail = `farmone-managed-${randomUUID()}@example.test`;
     let accessProfileId;
     let profileManagerId;
 
@@ -234,7 +234,7 @@ describe("production server", () => {
       let managedCookie;
       try {
         const managedPasswordHash = await hashPassword(
-          "FarmZero managed test password",
+          "FarmOne managed test password",
         );
         const createdUser = await postgres.query(
           `INSERT INTO app_users (email, password_hash, email_verified_at, profile_id)
@@ -251,7 +251,7 @@ describe("production server", () => {
            VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '1 hour')`,
           [hashToken(managedToken), managedUserId],
         );
-        managedCookie = `farmzero_session=${managedToken}`;
+        managedCookie = `farmone_session=${managedToken}`;
       } finally {
         await postgres.end();
       }

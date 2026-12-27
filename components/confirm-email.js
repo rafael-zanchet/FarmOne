@@ -29,7 +29,7 @@ export default function ConfirmEmail({ token }) {
 
   return (
     <section className="auth-card" aria-labelledby="confirm-title">
-      <p className="eyebrow">FarmZero</p>
+      <p className="eyebrow">FarmOne</p>
       <h1 id="confirm-title">Confirmação de email</h1>
       <p className="message">
         {token
