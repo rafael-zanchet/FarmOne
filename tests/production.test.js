@@ -1,7 +1,12 @@
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { createSessionToken, hashPassword, hashToken } from "../lib/auth.js";
+import {
+  createSessionToken,
+  hashPassword,
+  hashToken,
+  SESSION_COOKIE_NAME,
+} from "../lib/auth.js";
 
 const { Client } = pg;
 const baseUrl = process.env.TEST_BASE_URL;
@@ -84,56 +89,165 @@ async function waitForConfirmationEmail(email, ignoredMessageIds = new Set()) {
 }
 
 describe("production server", () => {
-  it("serves the financial dashboard", async () => {
-    const response = await fetch(`${baseUrl}/`);
-    const html = await response.text();
+  it("redirects unauthenticated visitors away from the financial dashboard", async () => {
+    const response = await fetch(`${baseUrl}/`, { redirect: "manual" });
 
-    expect(response.status).toBe(200);
-    expect(html).toContain("Controle financeiro ERP");
-    expect(html).toContain("Receitas");
-    expect(html).toContain("Despesas");
-    expect(html).toContain("Saldo atual");
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("/entrar");
   });
 
-  it("creates, updates, filters and deletes a financial transaction", async () => {
+  it("restricts financial access by permission and manages transactions", async () => {
+    const uniqueId = randomUUID();
+    const noPermissionEmail = `farmone-no-finance-${uniqueId}@example.test`;
+    const financeEmail = `farmone-finance-${uniqueId}@example.test`;
+    const financeProfileName = `Finance E2E ${uniqueId}`;
+    const noPermissionToken = createSessionToken();
+    const financeToken = createSessionToken();
+    const postgres = createPostgresClient();
+    const passwordHash = await hashPassword("FarmOne finance test password");
     const description = `Venda de integração ${randomUUID()}`;
-    const created = await fetch(`${baseUrl}/api/v1/transactions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        description,
-        category: "Vendas",
-        amount: 1250.75,
-        type: "income",
-        paymentMethod: "PIX",
-        costCenter: "Comercial",
-        bankAccount: "Conta principal",
-        date: "2026-12-27",
-      }),
-    });
-    expect(created.status).toBe(201);
-    const createdBody = await created.json();
-    const id = createdBody.transaction.id;
+    let transactionId;
+    let postgresConnected = false;
 
     try {
+      await postgres.connect();
+      postgresConnected = true;
+      const profile = await postgres.query(
+        `INSERT INTO app_access_profiles (name, description, permissions)
+         VALUES ($1, 'Perfil de testes financeiros', ARRAY['finance.manage'])
+         RETURNING id`,
+        [financeProfileName],
+      );
+      const profileId = profile.rows[0].id;
+      const noPermissionUser = await postgres.query(
+        `INSERT INTO app_users (email, password_hash, email_verified_at, profile_id)
+         SELECT $1, $2, CURRENT_TIMESTAMP, id
+         FROM app_access_profiles
+         WHERE name = 'Usuário'
+         RETURNING id`,
+        [noPermissionEmail, passwordHash],
+      );
+      const financeUser = await postgres.query(
+        `INSERT INTO app_users (email, password_hash, email_verified_at, profile_id)
+         VALUES ($1, $2, CURRENT_TIMESTAMP, $3)
+         RETURNING id`,
+        [financeEmail, passwordHash, profileId],
+      );
+      await postgres.query(
+        `INSERT INTO app_sessions (token_hash, user_id, expires_at)
+         VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '1 hour'),
+                ($3, $4, CURRENT_TIMESTAMP + INTERVAL '1 hour')`,
+        [
+          hashToken(noPermissionToken),
+          noPermissionUser.rows[0].id,
+          hashToken(financeToken),
+          financeUser.rows[0].id,
+        ],
+      );
+
+      const anonymousRead = await fetch(`${baseUrl}/api/v1/transactions`);
+      expect(anonymousRead.status).toBe(401);
+      const anonymousCreate = await fetch(`${baseUrl}/api/v1/transactions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      expect(anonymousCreate.status).toBe(401);
+      const anonymousUpdate = await fetch(`${baseUrl}/api/v1/transactions/1`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+      });
+      expect(anonymousUpdate.status).toBe(401);
+      const anonymousDelete = await fetch(`${baseUrl}/api/v1/transactions/1`, {
+        method: "DELETE",
+      });
+      expect(anonymousDelete.status).toBe(401);
+
+      const noPermissionCookie = `${SESSION_COOKIE_NAME}=${noPermissionToken}`;
+      const forbiddenRead = await fetch(`${baseUrl}/api/v1/transactions`, {
+        headers: { Cookie: noPermissionCookie },
+      });
+      expect(forbiddenRead.status).toBe(403);
+      const forbiddenUpdate = await fetch(`${baseUrl}/api/v1/transactions/1`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: noPermissionCookie,
+        },
+        body: JSON.stringify({}),
+      });
+      expect(forbiddenUpdate.status).toBe(403);
+      const forbiddenDelete = await fetch(`${baseUrl}/api/v1/transactions/1`, {
+        method: "DELETE",
+        headers: { Cookie: noPermissionCookie },
+      });
+      expect(forbiddenDelete.status).toBe(403);
+      const forbiddenDashboard = await fetch(`${baseUrl}/`, {
+        headers: { Cookie: noPermissionCookie },
+        redirect: "manual",
+      });
+      expect(forbiddenDashboard.status).toBe(307);
+      expect(forbiddenDashboard.headers.get("location")).toBe("/conta");
+
+      const financeCookie = `${SESSION_COOKIE_NAME}=${financeToken}`;
+      const dashboard = await fetch(`${baseUrl}/`, {
+        headers: { Cookie: financeCookie },
+      });
+      const dashboardHtml = await dashboard.text();
+      expect(dashboard.status).toBe(200);
+      expect(dashboardHtml).toContain("Controle financeiro ERP");
+      expect(dashboardHtml).toContain("Receitas");
+      expect(dashboardHtml).toContain("Despesas");
+      expect(dashboardHtml).toContain("Saldo atual");
+
+      const created = await fetch(`${baseUrl}/api/v1/transactions`, {
+        method: "POST",
+        body: JSON.stringify({
+          description,
+          category: "Vendas",
+          amount: 1250.75,
+          type: "income",
+          paymentMethod: "PIX",
+          costCenter: "Comercial",
+          bankAccount: "Conta principal",
+          date: "2026-12-27",
+        }),
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: financeCookie,
+        },
+      });
+      expect(created.status).toBe(201);
+      const createdBody = await created.json();
+      transactionId = createdBody.transaction.id;
+
       const filtered = await fetch(
         `${baseUrl}/api/v1/transactions?type=income&category=Vendas&from=2026-12-01&to=2026-12-31`,
+        { headers: { Cookie: financeCookie } },
       );
       expect(filtered.status).toBe(200);
       const filteredBody = await filtered.json();
       expect(
-        filteredBody.transactions.some((transaction) => transaction.id === id),
+        filteredBody.transactions.some(
+          (transaction) => transaction.id === transactionId,
+        ),
       ).toBe(true);
 
-      const updated = await fetch(`${baseUrl}/api/v1/transactions/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...createdBody.transaction,
-          amount: 1300.25,
-          costCenter: "Comercial atualizado",
-        }),
-      });
+      const updated = await fetch(
+        `${baseUrl}/api/v1/transactions/${transactionId}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: financeCookie,
+          },
+          body: JSON.stringify({
+            ...createdBody.transaction,
+            amount: 1300.25,
+            costCenter: "Comercial atualizado",
+          }),
+        },
+      );
       expect(updated.status).toBe(200);
       const updatedBody = await updated.json();
       expect(updatedBody.transaction.amount).toBe(1300.25);
@@ -141,7 +255,10 @@ describe("production server", () => {
 
       const invalid = await fetch(`${baseUrl}/api/v1/transactions`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Cookie: financeCookie,
+        },
         body: JSON.stringify({
           description: "",
           category: "",
@@ -150,16 +267,48 @@ describe("production server", () => {
         }),
       });
       expect(invalid.status).toBe(400);
-    } finally {
-      await fetch(`${baseUrl}/api/v1/transactions/${id}`, {
-        method: "DELETE",
-      });
-    }
 
-    const missing = await fetch(`${baseUrl}/api/v1/transactions/${id}`, {
-      method: "DELETE",
-    });
-    expect(missing.status).toBe(404);
+      const deleted = await fetch(
+        `${baseUrl}/api/v1/transactions/${transactionId}`,
+        {
+          method: "DELETE",
+          headers: { Cookie: financeCookie },
+        },
+      );
+      expect(deleted.status).toBe(200);
+      transactionId = null;
+
+      const missing = await fetch(
+        `${baseUrl}/api/v1/transactions/${createdBody.transaction.id}`,
+        {
+          method: "DELETE",
+          headers: { Cookie: financeCookie },
+        },
+      );
+      expect(missing.status).toBe(404);
+    } finally {
+      if (postgresConnected) {
+        if (transactionId) {
+          await fetch(`${baseUrl}/api/v1/transactions/${transactionId}`, {
+            method: "DELETE",
+            headers: { Cookie: `${SESSION_COOKIE_NAME}=${financeToken}` },
+          });
+        }
+        await postgres.query(
+          "DELETE FROM app_users WHERE email = ANY($1::TEXT[])",
+          [[noPermissionEmail, financeEmail]],
+        );
+        await postgres.query(
+          "DELETE FROM app_access_profiles WHERE name = $1",
+          [financeProfileName],
+        );
+        await postgres.query(
+          "DELETE FROM financial_transactions WHERE description = $1",
+          [description],
+        );
+        await postgres.end();
+      }
+    }
   });
 
   it("returns 404 for an unknown route", async () => {
@@ -199,6 +348,7 @@ describe("production server", () => {
     const password = "FarmOne integration password 2026";
     const managedUserEmail = `farmone-managed-${randomUUID()}@example.test`;
     let accessProfileId;
+    let financeProfileId;
     let profileManagerId;
 
     try {
@@ -430,6 +580,64 @@ describe("production server", () => {
       );
       expect(updatedProfile.status).toBe(200);
 
+      const financeProfile = await fetch(`${baseUrl}/api/v1/admin/profiles`, {
+        method: "POST",
+        headers: {
+          Cookie: cookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: "Acesso financeiro de teste",
+          description: "Pode acessar o controle financeiro.",
+          permissions: ["finance.manage"],
+        }),
+      });
+      expect(financeProfile.status).toBe(201);
+      financeProfileId = (await financeProfile.json()).profile.id;
+
+      const assignFinanceProfile = await fetch(
+        `${baseUrl}/api/v1/admin/users/${managedUserId}`,
+        {
+          method: "PATCH",
+          headers: {
+            Cookie: cookie,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ profileId: financeProfileId }),
+        },
+      );
+      expect(assignFinanceProfile.status).toBe(200);
+
+      const permittedTransactions = await fetch(
+        `${baseUrl}/api/v1/transactions`,
+        { headers: { Cookie: managedCookie } },
+      );
+      expect(permittedTransactions.status).toBe(200);
+      const financeAccount = await fetch(`${baseUrl}/api/v1/users/me`, {
+        headers: { Cookie: managedCookie },
+      });
+      const financeAccountResult = await financeAccount.json();
+      expect(financeAccountResult.user.permissions).toContain("finance.manage");
+
+      const restoreManagedProfile = await fetch(
+        `${baseUrl}/api/v1/admin/users/${managedUserId}`,
+        {
+          method: "PATCH",
+          headers: {
+            Cookie: cookie,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ profileId: accessProfileId }),
+        },
+      );
+      expect(restoreManagedProfile.status).toBe(200);
+      const deletedFinanceProfile = await fetch(
+        `${baseUrl}/api/v1/admin/profiles/${financeProfileId}`,
+        { method: "DELETE", headers: { Cookie: cookie } },
+      );
+      expect(deletedFinanceProfile.status).toBe(200);
+      financeProfileId = undefined;
+
       const assignProfileManager = await fetch(
         `${baseUrl}/api/v1/admin/users/${managedUserId}`,
         {
@@ -622,6 +830,11 @@ describe("production server", () => {
         if (accessProfileId) {
           await client.query("DELETE FROM app_access_profiles WHERE id = $1", [
             accessProfileId,
+          ]);
+        }
+        if (financeProfileId) {
+          await client.query("DELETE FROM app_access_profiles WHERE id = $1", [
+            financeProfileId,
           ]);
         }
         if (profileManagerId) {
