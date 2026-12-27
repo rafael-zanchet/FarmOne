@@ -1,6 +1,7 @@
 import pg from "pg";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { createSessionToken, hashPassword, hashToken } from "../lib/auth.js";
 
 const { Client } = pg;
 const baseUrl = process.env.TEST_BASE_URL;
@@ -105,6 +106,8 @@ describe("production server", () => {
       "/entrar",
       "/confirmar-email?token=invalid",
       "/conta",
+      "/admin/usuarios",
+      "/admin/perfis",
     ]) {
       const response = await fetch(`${baseUrl}${path}`);
       expect(response.status).toBe(200);
@@ -112,8 +115,12 @@ describe("production server", () => {
   });
 
   it("registers, verifies and authenticates a user with a database session", async () => {
-    const email = `farmzero-${randomUUID()}@example.test`;
+    const email = process.env.TEST_ADMIN_EMAIL;
+    expect(email).toBeTruthy();
     const password = "FarmZero integration password 2026";
+    const managedUserEmail = `farmzero-managed-${randomUUID()}@example.test`;
+    let accessProfileId;
+    let profileManagerId;
 
     try {
       const invalidRegistration = await fetch(`${baseUrl}/api/v1/users`, {
@@ -203,7 +210,317 @@ describe("production server", () => {
         headers: { Cookie: cookie },
       });
       expect(account.status).toBe(200);
-      expect((await account.json()).user.email).toBe(email);
+      const accountResult = await account.json();
+      expect(accountResult.user.email).toBe(email);
+      expect(accountResult.user.isAdministrator).toBe(true);
+
+      const unauthenticatedUsers = await fetch(`${baseUrl}/api/v1/admin/users`);
+      expect(unauthenticatedUsers.status).toBe(401);
+
+      const postgres = createPostgresClient();
+      await postgres.connect();
+      let managedUserId;
+      let managedCookie;
+      try {
+        const managedPasswordHash = await hashPassword(
+          "FarmZero managed test password",
+        );
+        const createdUser = await postgres.query(
+          `INSERT INTO app_users (email, password_hash, email_verified_at, profile_id)
+           SELECT $1, $2, CURRENT_TIMESTAMP, id
+           FROM app_access_profiles
+           WHERE name = 'Usuário'
+           RETURNING id`,
+          [managedUserEmail, managedPasswordHash],
+        );
+        managedUserId = String(createdUser.rows[0].id);
+        const managedToken = createSessionToken();
+        await postgres.query(
+          `INSERT INTO app_sessions (token_hash, user_id, expires_at)
+           VALUES ($1, $2, CURRENT_TIMESTAMP + INTERVAL '1 hour')`,
+          [hashToken(managedToken), managedUserId],
+        );
+        managedCookie = `farmzero_session=${managedToken}`;
+      } finally {
+        await postgres.end();
+      }
+
+      const forbiddenUsers = await fetch(`${baseUrl}/api/v1/admin/users`, {
+        headers: { Cookie: managedCookie },
+      });
+      expect(forbiddenUsers.status).toBe(403);
+
+      const users = await fetch(`${baseUrl}/api/v1/admin/users`, {
+        headers: { Cookie: cookie },
+      });
+      expect(users.status).toBe(200);
+      const usersResult = await users.json();
+      const listedAdministrator = usersResult.users.find(
+        (user) => user.email === email,
+      );
+      expect(listedAdministrator).toBeTruthy();
+      expect(listedAdministrator).not.toHaveProperty("password_hash");
+      expect(
+        usersResult.users.some((user) => user.email === managedUserEmail),
+      ).toBe(true);
+
+      const profiles = await fetch(`${baseUrl}/api/v1/admin/profiles`, {
+        headers: { Cookie: cookie },
+      });
+      expect(profiles.status).toBe(200);
+      const profilesResult = await profiles.json();
+      expect(
+        profilesResult.profiles.some(
+          (profile) => profile.name === "Usuário" && profile.is_system,
+        ),
+      ).toBe(true);
+
+      const invalidProfile = await fetch(`${baseUrl}/api/v1/admin/profiles`, {
+        method: "POST",
+        headers: {
+          Cookie: cookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: "Perfil inválido",
+          description: "",
+          permissions: ["users.delete"],
+        }),
+      });
+      expect(invalidProfile.status).toBe(400);
+
+      const profile = await fetch(`${baseUrl}/api/v1/admin/profiles`, {
+        method: "POST",
+        headers: {
+          Cookie: cookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: "Operador de teste",
+          description: "Acesso de teste à administração de usuários.",
+          permissions: ["users.manage"],
+        }),
+      });
+      expect(profile.status).toBe(201);
+      const profileResult = await profile.json();
+      accessProfileId = profileResult.profile.id;
+
+      const profileManager = await fetch(`${baseUrl}/api/v1/admin/profiles`, {
+        method: "POST",
+        headers: {
+          Cookie: cookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: "Gerente de perfis",
+          description: "Pode administrar perfis.",
+          permissions: ["profiles.manage"],
+        }),
+      });
+      expect(profileManager.status).toBe(201);
+      profileManagerId = (await profileManager.json()).profile.id;
+
+      const duplicateProfile = await fetch(`${baseUrl}/api/v1/admin/profiles`, {
+        method: "POST",
+        headers: {
+          Cookie: cookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: "operador de teste",
+          description: "",
+          permissions: [],
+        }),
+      });
+      expect(duplicateProfile.status).toBe(409);
+
+      const updatedProfile = await fetch(
+        `${baseUrl}/api/v1/admin/profiles/${accessProfileId}`,
+        {
+          method: "PATCH",
+          headers: {
+            Cookie: cookie,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: "Operador",
+            description: "Pode administrar usuários.",
+            permissions: ["users.manage"],
+          }),
+        },
+      );
+      expect(updatedProfile.status).toBe(200);
+
+      const assignProfileManager = await fetch(
+        `${baseUrl}/api/v1/admin/users/${managedUserId}`,
+        {
+          method: "PATCH",
+          headers: {
+            Cookie: cookie,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ profileId: profileManagerId }),
+        },
+      );
+      expect(assignProfileManager.status).toBe(200);
+
+      const profileManagerList = await fetch(
+        `${baseUrl}/api/v1/admin/profiles`,
+        { headers: { Cookie: managedCookie } },
+      );
+      const profileManagerListResult = await profileManagerList.json();
+      expect(profileManagerListResult.canManageProfiles).toBe(true);
+
+      const forbiddenUserList = await fetch(`${baseUrl}/api/v1/admin/users`, {
+        headers: { Cookie: managedCookie },
+      });
+      expect(forbiddenUserList.status).toBe(403);
+
+      const escalatedProfile = await fetch(
+        `${baseUrl}/api/v1/admin/profiles/${profileManagerId}`,
+        {
+          method: "PATCH",
+          headers: {
+            Cookie: managedCookie,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: "Gerente de perfis",
+            description: "Tentativa de escalonamento.",
+            permissions: ["profiles.manage", "users.manage"],
+          }),
+        },
+      );
+      expect(escalatedProfile.status).toBe(403);
+
+      const delegatedProfile = await fetch(`${baseUrl}/api/v1/admin/profiles`, {
+        method: "POST",
+        headers: {
+          Cookie: managedCookie,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: "Perfil escalado",
+          description: "",
+          permissions: ["users.manage"],
+        }),
+      });
+      expect(delegatedProfile.status).toBe(403);
+
+      const unpermittedRoleAssignment = await fetch(
+        `${baseUrl}/api/v1/admin/users/${accountResult.user.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            Cookie: managedCookie,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ profileId: accessProfileId }),
+        },
+      );
+      expect(unpermittedRoleAssignment.status).toBe(403);
+
+      const unauthorizedBootstrapDelete = await fetch(
+        `${baseUrl}/api/v1/admin/users/${accountResult.user.id}`,
+        { method: "DELETE", headers: { Cookie: managedCookie } },
+      );
+      expect(unauthorizedBootstrapDelete.status).toBe(403);
+
+      const assignedProfile = await fetch(
+        `${baseUrl}/api/v1/admin/users/${managedUserId}`,
+        {
+          method: "PATCH",
+          headers: {
+            Cookie: cookie,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ profileId: accessProfileId }),
+        },
+      );
+      expect(assignedProfile.status).toBe(200);
+
+      const forbiddenAssignment = await fetch(
+        `${baseUrl}/api/v1/admin/users/${accountResult.user.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            Cookie: managedCookie,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ profileId: profileManagerId }),
+        },
+      );
+      expect(forbiddenAssignment.status).toBe(403);
+
+      const protectedBootstrapAccount = await fetch(
+        `${baseUrl}/api/v1/admin/users/${accountResult.user.id}`,
+        { method: "DELETE", headers: { Cookie: managedCookie } },
+      );
+      expect(protectedBootstrapAccount.status).toBe(409);
+
+      const operatorList = await fetch(`${baseUrl}/api/v1/admin/profiles`, {
+        headers: { Cookie: managedCookie },
+      });
+      const operatorListResult = await operatorList.json();
+      expect(operatorListResult.canManageProfiles).toBe(false);
+      expect(
+        operatorListResult.profiles.find((item) => item.id === profileManagerId)
+          .assignable,
+      ).toBe(false);
+
+      const invalidUserId = await fetch(
+        `${baseUrl}/api/v1/admin/users/9223372036854775808`,
+        {
+          method: "PATCH",
+          headers: {
+            Cookie: cookie,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ profileId: accessProfileId }),
+        },
+      );
+      expect(invalidUserId.status).toBe(400);
+
+      const memberProfile = await fetch(`${baseUrl}/api/v1/admin/profiles`, {
+        headers: { Cookie: cookie },
+      });
+      const memberProfiles = await memberProfile.json();
+      expect(
+        memberProfiles.profiles.find((item) => item.id === accessProfileId)
+          .user_count,
+      ).toBe(1);
+
+      const protectedProfile = await fetch(
+        `${baseUrl}/api/v1/admin/profiles/${accessProfileId}`,
+        { method: "DELETE", headers: { Cookie: cookie } },
+      );
+      expect(protectedProfile.status).toBe(409);
+
+      const protectedAdministrator = await fetch(
+        `${baseUrl}/api/v1/admin/users/${accountResult.user.id}`,
+        { method: "DELETE", headers: { Cookie: cookie } },
+      );
+      expect(protectedAdministrator.status).toBe(409);
+
+      const deletedUser = await fetch(
+        `${baseUrl}/api/v1/admin/users/${managedUserId}`,
+        { method: "DELETE", headers: { Cookie: cookie } },
+      );
+      expect(deletedUser.status).toBe(200);
+
+      const deletedProfile = await fetch(
+        `${baseUrl}/api/v1/admin/profiles/${accessProfileId}`,
+        { method: "DELETE", headers: { Cookie: cookie } },
+      );
+      expect(deletedProfile.status).toBe(200);
+      accessProfileId = undefined;
+
+      const deletedProfileManager = await fetch(
+        `${baseUrl}/api/v1/admin/profiles/${profileManagerId}`,
+        { method: "DELETE", headers: { Cookie: cookie } },
+      );
+      expect(deletedProfileManager.status).toBe(200);
+      profileManagerId = undefined;
 
       const logout = await fetch(`${baseUrl}/api/v1/sessions`, {
         method: "DELETE",
@@ -219,7 +536,20 @@ describe("production server", () => {
       const client = createPostgresClient();
       await client.connect();
       try {
-        await client.query("DELETE FROM app_users WHERE email = $1", [email]);
+        await client.query(
+          "DELETE FROM app_users WHERE email = ANY($1::text[])",
+          [[email, managedUserEmail]],
+        );
+        if (accessProfileId) {
+          await client.query("DELETE FROM app_access_profiles WHERE id = $1", [
+            accessProfileId,
+          ]);
+        }
+        if (profileManagerId) {
+          await client.query("DELETE FROM app_access_profiles WHERE id = $1", [
+            profileManagerId,
+          ]);
+        }
       } finally {
         await client.end();
       }

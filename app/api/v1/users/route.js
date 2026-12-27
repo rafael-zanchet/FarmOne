@@ -56,8 +56,10 @@ export async function POST(request) {
     try {
       await client.query("BEGIN");
       const inserted = await client.query(
-        `INSERT INTO app_users (email, password_hash)
-         VALUES ($1, $2)
+        `INSERT INTO app_users (email, password_hash, profile_id)
+         SELECT $1, $2, id
+         FROM app_access_profiles
+         WHERE LOWER(name) = LOWER('Usuário')
          ON CONFLICT DO NOTHING
          RETURNING id, email_verified_at`,
         [email, passwordHash],

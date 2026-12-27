@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { createServer, connect } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { resolve } from "node:path";
@@ -114,6 +115,7 @@ async function stopServer(server) {
 }
 
 let server;
+const testAdminEmail = `farmzero-admin-${randomUUID()}@example.test`;
 
 try {
   await run(npmCommand, ["run", "build"]);
@@ -125,6 +127,10 @@ try {
     {
       cwd: projectRoot,
       stdio: "inherit",
+      env: {
+        ...process.env,
+        ADMIN_EMAIL: testAdminEmail,
+      },
     },
   );
   await waitForServer(server, port);
@@ -133,6 +139,7 @@ try {
     env: {
       ...process.env,
       TEST_BASE_URL: `http://127.0.0.1:${port}`,
+      TEST_ADMIN_EMAIL: testAdminEmail,
     },
   });
 } finally {
