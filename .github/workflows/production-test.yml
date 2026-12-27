@@ -38,7 +38,7 @@ jobs:
       SMTP_HOST: 127.0.0.1
       SMTP_PORT: 1025
       SMTP_SECURE: false
-      SMTP_FROM: FarmZero <no-reply@farmzero.local>
+      SMTP_FROM: FarmOne <no-reply@farmone.local>
       MAILCATCHER_API_URL: http://127.0.0.1:1080
     steps:
       - name: Check out repository

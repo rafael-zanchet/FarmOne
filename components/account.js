@@ -44,7 +44,7 @@ export default function Account() {
 
   return (
     <section className="auth-card" aria-labelledby="account-title">
-      <p className="eyebrow">FarmZero</p>
+      <p className="eyebrow">FarmOne</p>
       <h1 id="account-title">Sua conta</h1>
       {user && <p className="message">{user.email}</p>}
       {message && (

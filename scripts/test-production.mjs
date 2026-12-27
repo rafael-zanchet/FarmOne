@@ -115,7 +115,7 @@ async function stopServer(server) {
 }
 
 let server;
-const testAdminEmail = `farmzero-admin-${randomUUID()}@example.test`;
+const testAdminEmail = `farmone-admin-${randomUUID()}@example.test`;
 
 try {
   await run(npmCommand, ["run", "build"]);

@@ -1,6 +1,6 @@
-# FarmZero
+# FarmOne
 
-Aplicacao Next.js do Controle Agropecuario FarmZero.
+Aplicacao Next.js do Controle Agropecuario FarmOne.
 
 ## Tecnologias
 

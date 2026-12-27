@@ -50,7 +50,7 @@ export default function AuthForm({ mode }) {
 
   return (
     <section className="auth-card" aria-labelledby="auth-title">
-      <p className="eyebrow">FarmZero</p>
+      <p className="eyebrow">FarmOne</p>
       <h1 id="auth-title">{isRegistration ? "Criar conta" : "Entrar"}</h1>
       <p className="message">
         {isRegistration

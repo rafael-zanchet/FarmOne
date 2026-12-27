@@ -705,7 +705,7 @@ h1 {
 `;
 
 export const metadata = {
-  title: "Controle Agropecuário FarmZero",
+  title: "Controle Agropecuário FarmOne",
   description: "Tudo que você precisa saber da sua fazenda.",
 };
 

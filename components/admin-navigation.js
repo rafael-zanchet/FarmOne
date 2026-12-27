@@ -4,7 +4,7 @@ export default function AdminNavigation() {
   return (
     <header className="admin-header">
       <Link className="admin-brand" href="/conta">
-        FarmZero
+        FarmOne
       </Link>
       <nav aria-label="Administração">
         <Link href="/admin/usuarios">Usuários</Link>
