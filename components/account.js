@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 export default function Account() {
-  const [email, setEmail] = useState("");
+  const [user, setUser] = useState(null);
   const [message, setMessage] = useState("Carregando sua conta...");
 
   useEffect(() => {
@@ -16,7 +17,7 @@ export default function Account() {
         }
 
         const result = await response.json();
-        setEmail(result.user.email);
+        setUser(result.user);
         setMessage("");
       } catch {
         setMessage("Não foi possível carregar sua conta.");
@@ -45,16 +46,38 @@ export default function Account() {
     <section className="auth-card" aria-labelledby="account-title">
       <p className="eyebrow">FarmZero</p>
       <h1 id="account-title">Sua conta</h1>
-      {email && <p className="message">{email}</p>}
+      {user && <p className="message">{user.email}</p>}
       {message && (
         <p className="form-message" role="status" aria-live="polite">
           {message}
         </p>
       )}
-      {email && (
-        <button className="logout-button" onClick={handleLogout} type="button">
-          Sair da conta
-        </button>
+      {user && (
+        <>
+          {(user.isAdministrator ||
+            user.permissions.includes("users.manage")) && (
+            <p className="account-admin-link">
+              <Link className="text-link" href="/admin/usuarios">
+                Administrar usuários
+              </Link>
+            </p>
+          )}
+          {(user.isAdministrator ||
+            user.permissions.includes("profiles.manage")) && (
+            <p className="account-admin-link">
+              <Link className="text-link" href="/admin/perfis">
+                Administrar perfis
+              </Link>
+            </p>
+          )}
+          <button
+            className="logout-button"
+            onClick={handleLogout}
+            type="button"
+          >
+            Sair da conta
+          </button>
+        </>
       )}
     </section>
   );

@@ -53,6 +53,12 @@ emails para o Mailcatcher. Antes de usar o cadastro, crie as tabelas:
 npm run db:migrate
 ```
 
+Defina `ADMIN_EMAIL` em `.env.development` com o email confirmado da conta que
+terá acesso total à administração. Depois de entrar, essa conta pode administrar
+usuários em `/admin/usuarios` e perfis de acesso em `/admin/perfis`. Os perfis
+podem receber permissões para administrar usuários e/ou perfis; somente as
+permissões correspondentes liberam cada área.
+
 O cadastro usa email e senha (minimo de 12 caracteres), envia um link de
 confirmacao com validade de 24 horas e so permite login depois da confirmacao.
 As senhas sao armazenadas com scrypt e as sessoes usam cookies HttpOnly.
@@ -68,6 +74,6 @@ credenciais locais acima.
 
 - `npm run dev`: inicia o servidor de desenvolvimento
 - `npm run build`: gera a versao de producao
-- `npm run db:migrate`: cria as tabelas de usuarios e sessoes
+- `npm run db:migrate`: aplica as migrations do banco de dados
 - `npm test`: aplica a migracao, gera o build e executa os testes E2E no servidor de producao
 - `npm start`: inicia o servidor de producao

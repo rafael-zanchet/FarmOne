@@ -7,22 +7,24 @@ import { getPostgresPool } from "../lib/postgres.js";
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
 nextEnv.loadEnvConfig(projectRoot, process.env.NODE_ENV !== "production");
 
-const migrationPath = resolve(
-  projectRoot,
+const migrationPaths = [
   "db/migrations/001_users_and_sessions.sql",
-);
-const migration = await readFile(migrationPath, "utf8");
+  "db/migrations/002_access_profiles.sql",
+];
 const pool = getPostgresPool();
 const client = await pool.connect();
 
 try {
   await client.query("BEGIN");
-  await client.query(migration);
+  for (const path of migrationPaths) {
+    const migration = await readFile(resolve(projectRoot, path), "utf8");
+    await client.query(migration);
+  }
   await client.query("COMMIT");
-  console.info("User tables are ready.");
+  console.info("Application tables are ready.");
 } catch (error) {
   await client.query("ROLLBACK");
-  console.error("Failed to create user tables:", error);
+  console.error("Failed to run database migrations:", error);
   process.exitCode = 1;
 } finally {
   client.release();
