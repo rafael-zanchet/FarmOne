@@ -629,7 +629,321 @@ h1 {
   gap: 10px;
 }
 
+.financial-main {
+  display: block;
+  overflow: auto;
+  padding: 28px 22px 56px;
+  background:
+    radial-gradient(circle at 15% 15%, rgba(69, 125, 90, 0.12), transparent 24rem),
+    #f2f5f0;
+  font-family: Arial, sans-serif;
+}
+
+.financial-shell {
+  width: min(100%, 1180px);
+  margin: 0 auto;
+}
+
+.financial-header,
+.panel-heading,
+.transaction-filters,
+.table-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.financial-header {
+  margin-bottom: 22px;
+}
+
+.financial-header h1 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 2.5rem;
+}
+
+.financial-header .eyebrow,
+.financial-panel .eyebrow {
+  margin: 0 0 6px;
+  color: #377153;
+}
+
+.financial-period {
+  padding: 8px 12px;
+  border: 1px solid rgba(24, 49, 45, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.summary-card {
+  display: grid;
+  gap: 8px;
+  min-height: 118px;
+  align-content: center;
+  padding: 20px 22px;
+  border: 1px solid rgba(24, 49, 45, 0.12);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 30px rgba(24, 49, 45, 0.06);
+}
+
+.summary-card span {
+  color: rgba(24, 49, 45, 0.68);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.summary-card strong {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.65rem;
+}
+
+.summary-income strong {
+  color: #287a4d;
+}
+
+.summary-expense strong {
+  color: #b64b35;
+}
+
+.summary-balance {
+  background: #18312d;
+  color: #fff;
+}
+
+.summary-balance span {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.financial-panel {
+  margin-bottom: 18px;
+  padding: 22px;
+  border: 1px solid rgba(24, 49, 45, 0.12);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 30px rgba(24, 49, 45, 0.05);
+}
+
+.panel-heading {
+  margin-bottom: 18px;
+}
+
+.panel-heading h2 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.35rem;
+}
+
+.transaction-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.transaction-form label,
+.transaction-filters label {
+  display: grid;
+  gap: 7px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.transaction-form input,
+.transaction-form select,
+.transaction-filters input,
+.transaction-filters select {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 11px;
+  border: 1px solid rgba(24, 49, 45, 0.24);
+  border-radius: 8px;
+  background: #fff;
+  color: #18312d;
+  font: 400 0.92rem Arial, sans-serif;
+}
+
+.transaction-form input:focus-visible,
+.transaction-form select:focus-visible,
+.transaction-filters input:focus-visible,
+.transaction-filters select:focus-visible,
+.financial-main button:focus-visible {
+  outline: 2px solid #377153;
+  outline-offset: 2px;
+}
+
+.primary-button,
+.secondary-button,
+.danger-button {
+  min-height: 42px;
+  padding: 9px 13px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font: 700 0.86rem Arial, sans-serif;
+}
+
+.primary-button {
+  background: #18312d;
+  color: #fff;
+}
+
+.secondary-button {
+  border: 1px solid rgba(24, 49, 45, 0.22);
+  background: #fff;
+  color: #18312d;
+}
+
+.danger-button {
+  border: 1px solid rgba(182, 75, 53, 0.28);
+  background: #fff8f6;
+  color: #a23d2b;
+}
+
+.transaction-form .primary-button {
+  align-self: end;
+}
+
+.financial-main button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.financial-message {
+  min-height: 22px;
+  margin: 0 0 12px;
+  color: #377153;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.transaction-filters {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr 1fr auto auto;
+  align-items: end;
+  margin-bottom: 16px;
+}
+
+.financial-table-wrap {
+  overflow-x: auto;
+  border: 1px solid rgba(24, 49, 45, 0.12);
+  border-radius: 10px;
+}
+
+.financial-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.financial-table th,
+.financial-table td {
+  padding: 13px 14px;
+  border-bottom: 1px solid rgba(24, 49, 45, 0.1);
+}
+
+.financial-table th {
+  color: rgba(24, 49, 45, 0.68);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.financial-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.financial-table td.income {
+  color: #287a4d;
+  font-weight: 700;
+}
+
+.financial-table td.expense {
+  color: #b64b35;
+  font-weight: 700;
+}
+
+.type-badge {
+  display: inline-flex;
+  padding: 5px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.type-badge.income {
+  background: #e8f4ed;
+  color: #287a4d;
+}
+
+.type-badge.expense {
+  background: #faece8;
+  color: #a23d2b;
+}
+
+.table-actions {
+  justify-content: flex-start;
+  gap: 7px;
+}
+
+.table-actions button {
+  min-height: 36px;
+  padding: 7px 9px;
+  font-size: 0.78rem;
+}
+
+.financial-empty {
+  margin: 0;
+  padding: 18px;
+  color: rgba(24, 49, 45, 0.68);
+  text-align: center;
+}
+
 @media (max-width: 600px) {
+  .financial-main {
+    padding: 18px 12px 38px;
+  }
+
+  .financial-header {
+    align-items: start;
+  }
+
+  .financial-header h1 {
+    font-size: 2rem;
+  }
+
+  .summary-grid,
+  .transaction-form {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-card {
+    min-height: 96px;
+  }
+
+  .financial-panel {
+    padding: 16px;
+  }
+
+  .transaction-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .transaction-filters button {
+    width: 100%;
+  }
+
   h1 {
     font-size: 2.25rem;
   }
@@ -705,8 +1019,8 @@ h1 {
 `;
 
 export const metadata = {
-  title: "Controle Agropecuário FarmOne",
-  description: "Tudo que você precisa saber da sua fazenda.",
+  title: "Controle Financeiro FarmOne",
+  description: "Gestão de receitas, despesas e fluxo financeiro da fazenda.",
 };
 
 export default function RootLayout({ children }) {
