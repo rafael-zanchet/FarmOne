@@ -22,14 +22,6 @@ function validateTransaction(body) {
     }
   }
 
-  if (
-    typeof body.counterparty !== "string" ||
-    !body.counterparty.trim() ||
-    body.counterparty.trim().length > 120
-  ) {
-    return "Cliente/fornecedor é obrigatório e deve ter até 120 caracteres.";
-  }
-
   if (!["income", "expense"].includes(body.type)) {
     return "Tipo da transação inválido.";
   }
@@ -55,13 +47,15 @@ function mapTransaction(row) {
   return {
     id: String(row.id),
     description: row.description,
-    counterparty: row.counterparty,
     category: row.category,
     amount: Number(row.amount),
     type: row.transaction_type,
     paymentMethod: row.payment_method,
     costCenter: row.cost_center,
     bankAccount: row.bank_account,
+    counterpartyId: row.counterparty_id ? String(row.counterparty_id) : null,
+    counterpartyName: row.counterparty_name || null,
+    counterparty: row.counterparty_name || null,
     date,
   };
 }
@@ -100,9 +94,13 @@ export async function GET(request) {
 
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const result = await getPostgresPool().query(
-      `SELECT * FROM financial_transactions
+      `SELECT transactions.*,
+              counterparties.name AS counterparty_name
+       FROM financial_transactions AS transactions
+       LEFT JOIN financial_counterparties AS counterparties
+         ON counterparties.id = transactions.counterparty_id
        ${where}
-       ORDER BY transaction_date DESC, id DESC`,
+       ORDER BY transactions.transaction_date DESC, transactions.id DESC`,
       values,
     );
 
@@ -143,26 +141,56 @@ export async function POST(request) {
   }
 
   try {
+    const counterpartyId =
+      body.counterpartyId ?? body.counterparty_id ?? body.counterparty ?? null;
+    if (counterpartyId !== null && !/^\d+$/.test(String(counterpartyId))) {
+      return Response.json(
+        { error: "Cliente ou fornecedor inválido." },
+        { status: 400 },
+      );
+    }
+    if (counterpartyId !== null) {
+      const counterparty = await getPostgresPool().query(
+        `SELECT id FROM financial_counterparties
+         WHERE id = $1 AND active = TRUE`,
+        [counterpartyId],
+      );
+      if (!counterparty.rows[0]) {
+        return Response.json(
+          { error: "Cliente ou fornecedor não encontrado." },
+          { status: 400 },
+        );
+      }
+    }
+
     const result = await getPostgresPool().query(
       `INSERT INTO financial_transactions
-        (description, counterparty, category, amount, transaction_type,
-         payment_method, cost_center, bank_account, transaction_date)
+        (description, category, amount, transaction_type, payment_method,
+         cost_center, bank_account, counterparty_id, transaction_date)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING *`,
       [
         body.description.trim(),
-        body.counterparty.trim(),
         body.category.trim(),
         Number(body.amount),
         body.type,
         body.paymentMethod.trim(),
         body.costCenter.trim(),
         body.bankAccount.trim(),
+        counterpartyId,
         body.date,
       ],
     );
+    const transaction = result.rows[0];
+    if (counterpartyId) {
+      const counterparty = await getPostgresPool().query(
+        "SELECT name FROM financial_counterparties WHERE id = $1",
+        [counterpartyId],
+      );
+      transaction.counterparty_name = counterparty.rows[0]?.name || null;
+    }
     return Response.json(
-      { transaction: mapTransaction(result.rows[0]) },
+      { transaction: mapTransaction(transaction) },
       { status: 201 },
     );
   } catch (error) {

@@ -11,7 +11,7 @@ const migrationPaths = [
   "db/migrations/001_users_and_sessions.sql",
   "db/migrations/002_access_profiles.sql",
   "db/migrations/003_financial_transactions.sql",
-  "db/migrations/004_transaction_counterparty.sql",
+  "db/migrations/004_financial_counterparties.sql",
 ];
 const pool = getPostgresPool();
 const client = await pool.connect();
