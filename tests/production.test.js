@@ -209,6 +209,7 @@ describe("production server", () => {
       const dashboardHtml = await dashboard.text();
       expect(dashboard.status).toBe(200);
       expect(dashboardHtml).toContain("Controle financeiro ERP");
+      expect(dashboardHtml).toContain("Cliente/fornecedor");
       expect(dashboardHtml).toContain("Receitas");
       expect(dashboardHtml).toContain("Despesas");
       expect(dashboardHtml).toContain("Saldo atual");
