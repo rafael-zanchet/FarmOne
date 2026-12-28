@@ -17,6 +17,7 @@ function mapTransaction(row) {
   return {
     id: String(row.id),
     description: row.description,
+    counterparty: row.counterparty,
     category: row.category,
     amount: Number(row.amount),
     type: row.transaction_type,
@@ -58,6 +59,9 @@ export async function PATCH(request, context) {
     !body ||
     typeof body.description !== "string" ||
     !body.description.trim() ||
+    typeof body.counterparty !== "string" ||
+    !body.counterparty.trim() ||
+    body.counterparty.trim().length > 120 ||
     typeof body.category !== "string" ||
     !body.category.trim() ||
     !["income", "expense"].includes(body.type) ||
@@ -81,14 +85,15 @@ export async function PATCH(request, context) {
   try {
     const result = await getPostgresPool().query(
       `UPDATE financial_transactions
-       SET description = $1, category = $2, amount = $3,
-           transaction_type = $4, payment_method = $5,
-           cost_center = $6, bank_account = $7, transaction_date = $8,
+       SET description = $1, counterparty = $2, category = $3, amount = $4,
+           transaction_type = $5, payment_method = $6,
+           cost_center = $7, bank_account = $8, transaction_date = $9,
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $9
+       WHERE id = $10
        RETURNING *`,
       [
         body.description.trim(),
+        body.counterparty.trim(),
         body.category.trim(),
         amount,
         body.type,

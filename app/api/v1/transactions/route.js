@@ -22,6 +22,14 @@ function validateTransaction(body) {
     }
   }
 
+  if (
+    typeof body.counterparty !== "string" ||
+    !body.counterparty.trim() ||
+    body.counterparty.trim().length > 120
+  ) {
+    return "Cliente/fornecedor é obrigatório e deve ter até 120 caracteres.";
+  }
+
   if (!["income", "expense"].includes(body.type)) {
     return "Tipo da transação inválido.";
   }
@@ -47,6 +55,7 @@ function mapTransaction(row) {
   return {
     id: String(row.id),
     description: row.description,
+    counterparty: row.counterparty,
     category: row.category,
     amount: Number(row.amount),
     type: row.transaction_type,
@@ -136,12 +145,13 @@ export async function POST(request) {
   try {
     const result = await getPostgresPool().query(
       `INSERT INTO financial_transactions
-        (description, category, amount, transaction_type, payment_method,
-         cost_center, bank_account, transaction_date)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        (description, counterparty, category, amount, transaction_type,
+         payment_method, cost_center, bank_account, transaction_date)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING *`,
       [
         body.description.trim(),
+        body.counterparty.trim(),
         body.category.trim(),
         Number(body.amount),
         body.type,

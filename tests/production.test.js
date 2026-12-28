@@ -208,6 +208,7 @@ describe("production server", () => {
       const dashboardHtml = await dashboard.text();
       expect(dashboard.status).toBe(200);
       expect(dashboardHtml).toContain("Controle financeiro ERP");
+      expect(dashboardHtml).toContain("Cliente/fornecedor");
       expect(dashboardHtml).toContain("Receitas");
       expect(dashboardHtml).toContain("Despesas");
       expect(dashboardHtml).toContain("Saldo atual");
@@ -216,6 +217,7 @@ describe("production server", () => {
         method: "POST",
         body: JSON.stringify({
           description,
+          counterparty: "Fazenda Vale Verde",
           category: "Vendas",
           amount: 1250.75,
           type: "income",
@@ -232,6 +234,7 @@ describe("production server", () => {
       expect(created.status).toBe(201);
       const createdBody = await created.json();
       transactionId = createdBody.transaction.id;
+      expect(createdBody.transaction.counterparty).toBe("Fazenda Vale Verde");
 
       const filtered = await fetch(
         `${baseUrl}/api/v1/transactions?type=income&category=Vendas&from=2026-12-01&to=2026-12-31`,
@@ -255,6 +258,7 @@ describe("production server", () => {
           },
           body: JSON.stringify({
             ...createdBody.transaction,
+            counterparty: "Agropecuária Horizonte",
             amount: 1300.25,
             costCenter: "Comercial atualizado",
           }),
@@ -263,7 +267,32 @@ describe("production server", () => {
       expect(updated.status).toBe(200);
       const updatedBody = await updated.json();
       expect(updatedBody.transaction.amount).toBe(1300.25);
+      expect(updatedBody.transaction.counterparty).toBe(
+        "Agropecuária Horizonte",
+      );
       expect(updatedBody.transaction.costCenter).toBe("Comercial atualizado");
+
+      const missingCounterparty = await fetch(
+        `${baseUrl}/api/v1/transactions`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: financeCookie,
+          },
+          body: JSON.stringify({
+            description: "Despesa sem contraparte",
+            category: "Insumos",
+            amount: 100,
+            type: "expense",
+            paymentMethod: "PIX",
+            costCenter: "Produção",
+            bankAccount: "Conta principal",
+            date: "2026-12-27",
+          }),
+        },
+      );
+      expect(missingCounterparty.status).toBe(400);
 
       const invalid = await fetch(`${baseUrl}/api/v1/transactions`, {
         method: "POST",

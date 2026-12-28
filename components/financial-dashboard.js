@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 const emptyForm = {
   description: "",
+  counterparty: "",
   category: "",
   amount: "",
   type: "expense",
@@ -124,6 +125,7 @@ export default function FinancialDashboard() {
     setEditingId(transaction.id);
     setForm({
       description: transaction.description,
+      counterparty: transaction.counterparty,
       category: transaction.category,
       amount: String(transaction.amount),
       type: transaction.type,
@@ -238,6 +240,18 @@ export default function FinancialDashboard() {
                 value={form.description}
                 onChange={(event) =>
                   updateForm("description", event.target.value)
+                }
+                maxLength={120}
+                required
+              />
+            </label>
+            <label>
+              Cliente/fornecedor
+              <input
+                name="counterparty"
+                value={form.counterparty}
+                onChange={(event) =>
+                  updateForm("counterparty", event.target.value)
                 }
                 maxLength={120}
                 required
@@ -429,6 +443,7 @@ export default function FinancialDashboard() {
                 <tr>
                   <th>Data</th>
                   <th>Descrição</th>
+                  <th>Cliente/fornecedor</th>
                   <th>Tipo</th>
                   <th>Categoria</th>
                   <th>Pagamento</th>
@@ -443,6 +458,7 @@ export default function FinancialDashboard() {
                   <tr key={transaction.id}>
                     <td>{transaction.date.split("-").reverse().join("/")}</td>
                     <td>{transaction.description}</td>
+                    <td>{transaction.counterparty}</td>
                     <td>
                       <span className={`type-badge ${transaction.type}`}>
                         {transaction.type === "income" ? "Receita" : "Despesa"}
