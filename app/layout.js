@@ -203,55 +203,16 @@ h1 {
   margin-top: 26px;
 }
 
-.account-admin-link {
-  margin: 22px 0 0;
-  font-family: Arial, sans-serif;
-  text-align: left;
-}
-
-.account-admin-link + .account-admin-link {
-  margin-top: 10px;
-}
-
 .admin-main {
   display: block;
   overflow: auto;
-  padding: 28px 22px 56px;
+  padding: 96px 22px 56px;
 }
 
 .admin-shell {
   width: min(100%, 1120px);
   margin: 0 auto;
   font-family: Arial, sans-serif;
-}
-
-.admin-header {
-  display: flex;
-  min-height: 54px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 0 0 18px;
-  border-bottom: 1px solid rgba(24, 49, 45, 0.16);
-}
-
-.admin-brand {
-  color: #18312d;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.4rem;
-  text-decoration: none;
-}
-
-.admin-header nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-}
-
-.admin-header nav a {
-  color: #18312d;
-  font-size: 0.92rem;
-  text-underline-offset: 4px;
 }
 
 .admin-heading {
@@ -632,7 +593,7 @@ h1 {
 .financial-main {
   display: block;
   overflow: auto;
-  padding: 28px 22px 56px;
+  padding: 96px 22px 56px;
   background:
     radial-gradient(circle at 15% 15%, rgba(69, 125, 90, 0.12), transparent 24rem),
     #f2f5f0;
@@ -642,6 +603,88 @@ h1 {
 .financial-shell {
   width: min(100%, 1180px);
   margin: 0 auto;
+}
+
+.site-header {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding: 18px 22px;
+  font-family: Arial, sans-serif;
+}
+
+.site-header-inner {
+  display: flex;
+  width: min(100%, 1180px);
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.site-brand {
+  color: #18312d;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.site-login-button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 17px;
+  border-radius: 8px;
+  background: #18312d;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.site-nav-links {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 22px;
+}
+
+.site-nav-links a {
+  color: #18312d;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  text-underline-offset: 4px;
+}
+
+.site-nav-links a:hover,
+.site-nav-links a:focus-visible {
+text-decoration: underline;
+}
+
+.site-nav-error {
+  color: #a4472e;
+  font-size: 0.8rem;
+}
+
+.landing-content {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 780px);
+  text-align: center;
+}
+
+.landing-content h1 {
+  margin: 0;
+  font-size: clamp(2.3rem, 6vw, 4rem);
+  font-weight: 400;
+  line-height: 1.12;
 }
 
 .financial-header,
@@ -911,8 +954,32 @@ h1 {
 }
 
 @media (max-width: 600px) {
+  .site-header {
+    padding: 14px;
+  }
+
+  .site-header-inner {
+    align-items: start;
+    flex-wrap: wrap;
+  }
+
+  .site-nav-links {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .site-nav-links a {
+    font-size: 0.78rem;
+  }
+
   .financial-main {
-    padding: 18px 12px 38px;
+    padding: 120px 12px 38px;
+  }
+
+  .landing-main {
+    padding-right: 16px;
+    padding-left: 16px;
   }
 
   .financial-header {
@@ -961,20 +1028,7 @@ h1 {
   }
 
   .admin-main {
-    padding: 18px 14px 38px;
-  }
-
-  .admin-header {
-    align-items: start;
-  }
-
-  .admin-header nav {
-    justify-content: end;
-    gap: 10px 14px;
-  }
-
-  .admin-header nav a {
-    font-size: 0.82rem;
+    padding: 120px 14px 38px;
   }
 
   .admin-heading {
@@ -1019,8 +1073,8 @@ h1 {
 `;
 
 export const metadata = {
-  title: "Controle Financeiro FarmOne",
-  description: "Gestão de receitas, despesas e fluxo financeiro da fazenda.",
+  title: "Controle Agropecuario FarmOne",
+  description: "Gestão financeira e agropecuária da fazenda.",
 };
 
 export default function RootLayout({ children }) {

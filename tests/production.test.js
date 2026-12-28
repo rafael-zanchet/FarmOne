@@ -89,8 +89,20 @@ async function waitForConfirmationEmail(email, ignoredMessageIds = new Set()) {
 }
 
 describe("production server", () => {
+  it("serves the public landing page with a login link", async () => {
+    const response = await fetch(`${baseUrl}/`);
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(html).toContain("Controle Agropecuario FarmOne");
+    expect(html).toContain('href="/entrar"');
+    expect(html).toContain("Entrar");
+  });
+
   it("redirects unauthenticated visitors away from the financial dashboard", async () => {
-    const response = await fetch(`${baseUrl}/`, { redirect: "manual" });
+    const response = await fetch(`${baseUrl}/financeiro`, {
+      redirect: "manual",
+    });
 
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe("/entrar");
@@ -182,7 +194,7 @@ describe("production server", () => {
         headers: { Cookie: noPermissionCookie },
       });
       expect(forbiddenDelete.status).toBe(403);
-      const forbiddenDashboard = await fetch(`${baseUrl}/`, {
+      const forbiddenDashboard = await fetch(`${baseUrl}/financeiro`, {
         headers: { Cookie: noPermissionCookie },
         redirect: "manual",
       });
@@ -190,7 +202,7 @@ describe("production server", () => {
       expect(forbiddenDashboard.headers.get("location")).toBe("/conta");
 
       const financeCookie = `${SESSION_COOKIE_NAME}=${financeToken}`;
-      const dashboard = await fetch(`${baseUrl}/`, {
+      const dashboard = await fetch(`${baseUrl}/financeiro`, {
         headers: { Cookie: financeCookie },
       });
       const dashboardHtml = await dashboard.text();
