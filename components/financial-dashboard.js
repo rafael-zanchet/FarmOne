@@ -10,6 +10,7 @@ const emptyForm = {
   paymentMethod: "",
   costCenter: "",
   bankAccount: "",
+  counterpartyId: "",
   date: new Date().toISOString().slice(0, 10),
 };
 
@@ -20,6 +21,7 @@ const money = new Intl.NumberFormat("pt-BR", {
 
 export default function FinancialDashboard() {
   const [transactions, setTransactions] = useState([]);
+  const [counterparties, setCounterparties] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [filters, setFilters] = useState({
@@ -30,6 +32,11 @@ export default function FinancialDashboard() {
   });
   const [message, setMessage] = useState("Carregando transações...");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [counterpartyForm, setCounterpartyForm] = useState({
+    name: "",
+    document: "",
+    type: "both",
+  });
 
   async function loadTransactions(nextFilters = filters) {
     const params = new URLSearchParams();
@@ -46,23 +53,36 @@ export default function FinancialDashboard() {
   }
 
   useEffect(() => {
-    async function loadInitialTransactions() {
+    async function loadInitialData() {
       try {
-        const response = await fetch("/api/v1/transactions");
-        const result = await response.json();
-        if (!response.ok) {
+        const [transactionsResponse, counterpartiesResponse] =
+          await Promise.all([
+            fetch("/api/v1/transactions"),
+            fetch("/api/v1/counterparties"),
+          ]);
+        const transactionsResult = await transactionsResponse.json();
+        const counterpartiesResult = await counterpartiesResponse.json();
+        if (!transactionsResponse.ok) {
           throw new Error(
-            result.error || "Não foi possível carregar as transações.",
+            transactionsResult.error ||
+              "Não foi possível carregar as transações.",
           );
         }
-        setTransactions(result.transactions);
+        if (!counterpartiesResponse.ok) {
+          throw new Error(
+            counterpartiesResult.error ||
+              "Não foi possível carregar clientes e fornecedores.",
+          );
+        }
+        setTransactions(transactionsResult.transactions);
+        setCounterparties(counterpartiesResult.counterparties);
         setMessage("");
       } catch (error) {
         setMessage(error.message);
       }
     }
 
-    loadInitialTransactions();
+    loadInitialData();
   }, []);
 
   const totals = useMemo(() => {
@@ -85,6 +105,35 @@ export default function FinancialDashboard() {
 
   function updateForm(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  async function saveCounterparty(event) {
+    event.preventDefault();
+    setIsSubmitting(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/v1/counterparties", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(counterpartyForm),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setMessage(result.error || "Não foi possível cadastrar.");
+        return;
+      }
+      setCounterparties((current) =>
+        [...current, result.counterparty].sort((a, b) =>
+          a.name.localeCompare(b.name, "pt-BR"),
+        ),
+      );
+      setCounterpartyForm({ name: "", document: "", type: "both" });
+      setMessage("Cliente ou fornecedor cadastrado.");
+    } catch {
+      setMessage("Não foi possível conectar ao servidor.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   async function saveTransaction(event) {
@@ -130,6 +179,7 @@ export default function FinancialDashboard() {
       paymentMethod: transaction.paymentMethod,
       costCenter: transaction.costCenter,
       bankAccount: transaction.bankAccount,
+      counterpartyId: transaction.counterpartyId || "",
       date: transaction.date,
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -322,12 +372,96 @@ export default function FinancialDashboard() {
                 required
               />
             </label>
+            <label>
+              Cliente / Fornecedor
+              <select
+                name="counterpartyId"
+                value={form.counterpartyId}
+                onChange={(event) =>
+                  updateForm("counterpartyId", event.target.value)
+                }
+              >
+                <option value="">Não informado</option>
+                {counterparties.map((counterparty) => (
+                  <option key={counterparty.id} value={counterparty.id}>
+                    {counterparty.name}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
               className="primary-button"
               disabled={isSubmitting}
               type="submit"
             >
               {editingId ? "Salvar alterações" : "Cadastrar transação"}
+            </button>
+          </form>
+        </section>
+
+        <section
+          className="financial-panel"
+          aria-labelledby="counterparty-form-title"
+        >
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">Cadastro</p>
+              <h2 id="counterparty-form-title">Cliente / Fornecedor</h2>
+            </div>
+          </div>
+          <form className="transaction-form" onSubmit={saveCounterparty}>
+            <label>
+              Nome
+              <input
+                name="name"
+                value={counterpartyForm.name}
+                onChange={(event) =>
+                  setCounterpartyForm((current) => ({
+                    ...current,
+                    name: event.target.value,
+                  }))
+                }
+                maxLength={120}
+                required
+              />
+            </label>
+            <label>
+              Documento
+              <input
+                name="document"
+                value={counterpartyForm.document}
+                onChange={(event) =>
+                  setCounterpartyForm((current) => ({
+                    ...current,
+                    document: event.target.value,
+                  }))
+                }
+                maxLength={30}
+              />
+            </label>
+            <label>
+              Tipo
+              <select
+                name="type"
+                value={counterpartyForm.type}
+                onChange={(event) =>
+                  setCounterpartyForm((current) => ({
+                    ...current,
+                    type: event.target.value,
+                  }))
+                }
+              >
+                <option value="customer">Cliente</option>
+                <option value="supplier">Fornecedor</option>
+                <option value="both">Cliente e fornecedor</option>
+              </select>
+            </label>
+            <button
+              className="primary-button"
+              disabled={isSubmitting}
+              type="submit"
+            >
+              Cadastrar
             </button>
           </form>
         </section>
@@ -434,6 +568,7 @@ export default function FinancialDashboard() {
                   <th>Pagamento</th>
                   <th>Centro de custo</th>
                   <th>Conta</th>
+                  <th>Cliente / Fornecedor</th>
                   <th>Valor</th>
                   <th>Ações</th>
                 </tr>
@@ -452,6 +587,11 @@ export default function FinancialDashboard() {
                     <td>{transaction.paymentMethod}</td>
                     <td>{transaction.costCenter}</td>
                     <td>{transaction.bankAccount}</td>
+                    <td>
+                      {transaction.counterpartyName ||
+                        transaction.counterparty ||
+                        "-"}
+                    </td>
                     <td className={transaction.type}>
                       {transaction.type === "expense" ? "-" : "+"}
                       {money.format(transaction.amount)}

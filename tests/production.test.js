@@ -119,6 +119,7 @@ describe("production server", () => {
     const passwordHash = await hashPassword("FarmOne finance test password");
     const description = `Venda de integração ${randomUUID()}`;
     let transactionId;
+    let counterpartyId;
     let postgresConnected = false;
 
     try {
@@ -211,6 +212,27 @@ describe("production server", () => {
       expect(dashboardHtml).toContain("Receitas");
       expect(dashboardHtml).toContain("Despesas");
       expect(dashboardHtml).toContain("Saldo atual");
+      expect(dashboardHtml).toContain("Cliente / Fornecedor");
+
+      const counterpartyName = `Cliente integração ${randomUUID()}`;
+      const counterpartyResponse = await fetch(
+        `${baseUrl}/api/v1/counterparties`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: financeCookie,
+          },
+          body: JSON.stringify({
+            name: counterpartyName,
+            document: "12345678000199",
+            type: "customer",
+          }),
+        },
+      );
+      expect(counterpartyResponse.status).toBe(201);
+      const counterpartyBody = await counterpartyResponse.json();
+      counterpartyId = counterpartyBody.counterparty.id;
 
       const created = await fetch(`${baseUrl}/api/v1/transactions`, {
         method: "POST",
@@ -222,6 +244,7 @@ describe("production server", () => {
           paymentMethod: "PIX",
           costCenter: "Comercial",
           bankAccount: "Conta principal",
+          counterpartyId,
           date: "2026-12-27",
         }),
         headers: {
@@ -232,6 +255,7 @@ describe("production server", () => {
       expect(created.status).toBe(201);
       const createdBody = await created.json();
       transactionId = createdBody.transaction.id;
+      expect(createdBody.transaction.counterpartyId).toBe(counterpartyId);
 
       const filtered = await fetch(
         `${baseUrl}/api/v1/transactions?type=income&category=Vendas&from=2026-12-01&to=2026-12-31`,
@@ -318,6 +342,12 @@ describe("production server", () => {
           "DELETE FROM financial_transactions WHERE description = $1",
           [description],
         );
+        if (counterpartyId) {
+          await postgres.query(
+            "DELETE FROM financial_counterparties WHERE id = $1",
+            [counterpartyId],
+          );
+        }
         await postgres.end();
       }
     }

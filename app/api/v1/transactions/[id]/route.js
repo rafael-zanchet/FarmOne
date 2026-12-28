@@ -23,6 +23,9 @@ function mapTransaction(row) {
     paymentMethod: row.payment_method,
     costCenter: row.cost_center,
     bankAccount: row.bank_account,
+    counterpartyId: row.counterparty_id ? String(row.counterparty_id) : null,
+    counterpartyName: row.counterparty_name || null,
+    counterparty: row.counterparty_name || null,
     date,
   };
 }
@@ -79,14 +82,44 @@ export async function PATCH(request, context) {
   }
 
   try {
+    const counterpartyId =
+      body.counterpartyId ?? body.counterparty_id ?? body.counterparty ?? null;
+    if (counterpartyId !== null && !/^\d+$/.test(String(counterpartyId))) {
+      return Response.json(
+        { error: "Cliente ou fornecedor inválido." },
+        { status: 400 },
+      );
+    }
+    if (counterpartyId !== null) {
+      const counterparty = await getPostgresPool().query(
+        `SELECT id FROM financial_counterparties
+         WHERE id = $1 AND active = TRUE`,
+        [counterpartyId],
+      );
+      if (!counterparty.rows[0]) {
+        return Response.json(
+          { error: "Cliente ou fornecedor não encontrado." },
+          { status: 400 },
+        );
+      }
+    }
+
     const result = await getPostgresPool().query(
-      `UPDATE financial_transactions
-       SET description = $1, category = $2, amount = $3,
-           transaction_type = $4, payment_method = $5,
-           cost_center = $6, bank_account = $7, transaction_date = $8,
-           updated_at = CURRENT_TIMESTAMP
-       WHERE id = $9
-       RETURNING *`,
+      `WITH updated AS (
+         UPDATE financial_transactions
+         SET description = $1, category = $2, amount = $3,
+             transaction_type = $4, payment_method = $5,
+             cost_center = $6, bank_account = $7, counterparty_id = $8,
+             transaction_date = $9,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $10
+         RETURNING *
+       )
+       SELECT updated.*,
+              counterparties.name AS counterparty_name
+       FROM updated
+       LEFT JOIN financial_counterparties AS counterparties
+         ON counterparties.id = updated.counterparty_id`,
       [
         body.description.trim(),
         body.category.trim(),
@@ -95,6 +128,7 @@ export async function PATCH(request, context) {
         body.paymentMethod.trim(),
         body.costCenter.trim(),
         body.bankAccount.trim(),
+        counterpartyId,
         body.date,
         id,
       ],
