@@ -25,6 +25,9 @@ export default function FinancialDashboard() {
   const [counterparties, setCounterparties] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
+  const [importFile, setImportFile] = useState(null);
+  const [importPreview, setImportPreview] = useState(null);
+  const [isImporting, setIsImporting] = useState(false);
   const [filters, setFilters] = useState({
     type: "",
     category: "",
@@ -229,6 +232,60 @@ export default function FinancialDashboard() {
     loadTransactions(cleared).catch((error) => setMessage(error.message));
   }
 
+  async function importNfeFile(file) {
+    if (!file) return;
+
+    setImportFile(file);
+    setImportPreview(null);
+    setIsImporting(true);
+    setMessage("");
+
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetch("/api/v1/nfe/import", {
+        method: "POST",
+        body,
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          result.error || "Não foi possível importar o documento.",
+        );
+      }
+      setImportPreview(result.document);
+      setMessage("Dados da nota encontrados. Confira antes de lançar.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setIsImporting(false);
+    }
+  }
+
+  function useImportedData() {
+    if (!importPreview) return;
+
+    setEditingId(null);
+    setForm({
+      ...emptyForm,
+      description:
+        importPreview.description ||
+        `NF-e ${importPreview.number ? `nº ${importPreview.number}` : ""}`,
+      counterparty: importPreview.supplier || "",
+      category: importPreview.category || "Compra",
+      amount: importPreview.amount ? String(importPreview.amount) : "",
+      type: "expense",
+      paymentMethod: importPreview.paymentMethod || "Não informado",
+      costCenter: "Operação",
+      bankAccount: "Conta principal",
+      date: importPreview.date || new Date().toISOString().slice(0, 10),
+    });
+    setMessage(
+      "Dados importados no formulário. Revise e cadastre a transação.",
+    );
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   return (
     <main className="financial-main">
       <section className="financial-shell" aria-labelledby="financial-title">
@@ -254,6 +311,83 @@ export default function FinancialDashboard() {
             <strong>{money.format(totals.balance)}</strong>
           </article>
         </div>
+
+        <section className="financial-panel" aria-labelledby="nfe-import-title">
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">Importação automática</p>
+              <h2 id="nfe-import-title">Importar NF-e por XML ou PDF</h2>
+            </div>
+            {importPreview && (
+              <button
+                className="primary-button"
+                type="button"
+                onClick={useImportedData}
+              >
+                Usar dados no lançamento
+              </button>
+            )}
+          </div>
+
+          <div
+            className="nfe-dropzone"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              importNfeFile(event.dataTransfer.files[0]);
+            }}
+          >
+            <input
+              id="nfe-file"
+              className="nfe-file-input"
+              type="file"
+              accept=".xml,.pdf,application/xml,text/xml,application/pdf"
+              onChange={(event) => importNfeFile(event.target.files[0])}
+            />
+            <label htmlFor="nfe-file">
+              <strong>
+                {isImporting ? "Lendo documento..." : "Selecionar XML ou PDF"}
+              </strong>
+              <span>Arraste o arquivo aqui ou clique para escolher</span>
+              <small>Arquivos XML e DANFE PDF, até 10 MB</small>
+            </label>
+          </div>
+
+          {importFile && (
+            <p className="nfe-file-name">
+              Arquivo: <strong>{importFile.name}</strong>
+            </p>
+          )}
+
+          {importPreview && (
+            <div className="nfe-preview" aria-label="Prévia dos dados da NF-e">
+              <div>
+                <span>Fornecedor</span>
+                <strong>{importPreview.supplier || "Não identificado"}</strong>
+              </div>
+              <div>
+                <span>Nota</span>
+                <strong>{importPreview.number || "Não identificado"}</strong>
+              </div>
+              <div>
+                <span>Emissão</span>
+                <strong>
+                  {importPreview.date
+                    ? importPreview.date.split("-").reverse().join("/")
+                    : "Não identificada"}
+                </strong>
+              </div>
+              <div>
+                <span>Valor</span>
+                <strong>
+                  {importPreview.amount
+                    ? money.format(importPreview.amount)
+                    : "Não identificado"}
+                </strong>
+              </div>
+            </div>
+          )}
+        </section>
 
         <section
           className="financial-panel"
