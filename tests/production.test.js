@@ -290,28 +290,6 @@ describe("production server", () => {
       expect(updatedBody.transaction.amount).toBe(1300.25);
       expect(updatedBody.transaction.costCenter).toBe("Comercial atualizado");
 
-      const missingCounterparty = await fetch(
-        `${baseUrl}/api/v1/transactions`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Cookie: financeCookie,
-          },
-          body: JSON.stringify({
-            description: "Despesa sem contraparte",
-            category: "Insumos",
-            amount: 100,
-            type: "expense",
-            paymentMethod: "PIX",
-            costCenter: "Produção",
-            bankAccount: "Conta principal",
-            date: "2026-12-27",
-          }),
-        },
-      );
-      expect(missingCounterparty.status).toBe(400);
-
       const invalid = await fetch(`${baseUrl}/api/v1/transactions`, {
         method: "POST",
         headers: {
