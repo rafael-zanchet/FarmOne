@@ -215,6 +215,7 @@ describe("production server", () => {
       expect(dashboardHtml).toContain("Saldo atual");
       expect(dashboardHtml).toContain("Cliente / Fornecedor");
       expect(dashboardHtml).toContain("Importar NF-e por XML ou PDF");
+      expect(dashboardHtml).toContain("Cadastros auxiliares");
 
       const anonymousImport = new FormData();
       anonymousImport.append(
@@ -320,14 +321,14 @@ describe("production server", () => {
           body: JSON.stringify({
             ...createdBody.transaction,
             amount: 1300.25,
-            costCenter: "Comercial atualizado",
+            costCenter: "Administrativo",
           }),
         },
       );
       expect(updated.status).toBe(200);
       const updatedBody = await updated.json();
       expect(updatedBody.transaction.amount).toBe(1300.25);
-      expect(updatedBody.transaction.costCenter).toBe("Comercial atualizado");
+      expect(updatedBody.transaction.costCenter).toBe("Administrativo");
 
       const invalid = await fetch(`${baseUrl}/api/v1/transactions`, {
         method: "POST",
