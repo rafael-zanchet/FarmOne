@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 
 export default function Account() {
   const [user, setUser] = useState(null);
@@ -54,30 +53,6 @@ export default function Account() {
       )}
       {user && (
         <>
-          {(user.isAdministrator ||
-            user.permissions.includes("finance.manage")) && (
-            <p className="account-admin-link">
-              <Link className="text-link" href="/">
-                Controle financeiro
-              </Link>
-            </p>
-          )}
-          {(user.isAdministrator ||
-            user.permissions.includes("users.manage")) && (
-            <p className="account-admin-link">
-              <Link className="text-link" href="/admin/usuarios">
-                Administrar usuários
-              </Link>
-            </p>
-          )}
-          {(user.isAdministrator ||
-            user.permissions.includes("profiles.manage")) && (
-            <p className="account-admin-link">
-              <Link className="text-link" href="/admin/perfis">
-                Administrar perfis
-              </Link>
-            </p>
-          )}
           <button
             className="logout-button"
             onClick={handleLogout}

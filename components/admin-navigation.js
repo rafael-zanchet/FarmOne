@@ -1,16 +1,5 @@
-import Link from "next/link";
+import SiteNavigation from "./site-navigation.js";
 
 export default function AdminNavigation() {
-  return (
-    <header className="admin-header">
-      <Link className="admin-brand" href="/conta">
-        FarmOne
-      </Link>
-      <nav aria-label="Administração">
-        <Link href="/admin/usuarios">Usuários</Link>
-        <Link href="/admin/perfis">Perfis</Link>
-        <Link href="/conta">Minha conta</Link>
-      </nav>
-    </header>
-  );
+  return <SiteNavigation />;
 }

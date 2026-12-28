@@ -39,6 +39,8 @@ npm run dev
 Acesse `http://localhost:3000` no navegador. O Next.js carrega
 `.env.development` automaticamente no modo de desenvolvimento; os servicos
 Docker usam esse mesmo arquivo para configurar as portas locais.
+A página inicial apresenta o FarmOne e o acesso à conta. Após entrar, o menu
+superior mostra as rotas permitidas pelo perfil do usuário.
 
 ## Banco de dados local
 
@@ -70,7 +72,7 @@ O cadastro usa email e senha (minimo de 12 caracteres), envia um link de
 confirmacao com validade de 24 horas e so permite login depois da confirmacao.
 As senhas sao armazenadas com scrypt e as sessoes usam cookies HttpOnly.
 
-Na pagina inicial, o módulo financeiro permite cadastrar receitas e despesas,
+Na rota `/financeiro`, o módulo financeiro permite cadastrar receitas e despesas,
 informar categoria, forma de pagamento, centro de custo e conta bancária,
 filtrar lançamentos por período e editar ou excluir movimentações. Os dados
 ficam persistidos na tabela `financial_transactions` do PostgreSQL. O acesso
