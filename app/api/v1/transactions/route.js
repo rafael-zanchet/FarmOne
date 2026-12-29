@@ -22,6 +22,13 @@ function validateTransaction(body) {
     }
   }
 
+  if (
+    body.documentNumber !== undefined &&
+    (typeof body.documentNumber !== "string" || body.documentNumber.length > 80)
+  ) {
+    return "Número do documento inválido.";
+  }
+
   if (!["income", "expense"].includes(body.type)) {
     return "Tipo da transação inválido.";
   }
@@ -70,6 +77,7 @@ function mapTransaction(row) {
   return {
     id: String(row.id),
     description: row.description,
+    documentNumber: row.document_number || "",
     category: row.category,
     amount: Number(row.amount),
     type: row.transaction_type,
@@ -201,12 +209,14 @@ export async function POST(request) {
 
     const result = await getPostgresPool().query(
       `INSERT INTO financial_transactions
-        (description, category, amount, transaction_type, payment_method,
-         cost_center, bank_account, counterparty_id, transaction_date)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        (description, document_number, category, amount, transaction_type,
+         payment_method, cost_center, bank_account, counterparty_id,
+         transaction_date)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING *`,
       [
         body.description.trim(),
+        body.documentNumber?.trim() || null,
         body.category.trim(),
         Number(body.amount),
         body.type,
