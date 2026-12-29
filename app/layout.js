@@ -857,6 +857,83 @@ text-decoration: underline;
   align-self: end;
 }
 
+.nfe-dropzone {
+  overflow: hidden;
+  border: 1px dashed rgba(24, 49, 45, 0.42);
+  border-radius: 12px;
+  background: #f7f9f5;
+  text-align: center;
+}
+
+.nfe-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.nfe-dropzone label {
+  display: grid;
+  min-height: 150px;
+  align-content: center;
+  justify-items: center;
+  gap: 7px;
+  padding: 18px;
+  cursor: pointer;
+}
+
+.nfe-dropzone label strong {
+  color: #18312d;
+  font-size: 1rem;
+}
+
+.nfe-dropzone label span,
+.nfe-dropzone label small {
+  color: rgba(24, 49, 45, 0.68);
+}
+
+.nfe-dropzone:focus-within,
+.nfe-dropzone:hover {
+  border-color: #377153;
+  background: #f1f6f1;
+}
+
+.nfe-file-name {
+  margin: 12px 0 0;
+  color: rgba(24, 49, 45, 0.72);
+  font-size: 0.86rem;
+}
+
+.nfe-preview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.nfe-preview div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(24, 49, 45, 0.1);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.nfe-preview span {
+  color: rgba(24, 49, 45, 0.62);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.nfe-preview strong {
+  overflow: hidden;
+  font-size: 0.88rem;
+  text-overflow: ellipsis;
+}
+
 .financial-main button:disabled {
   cursor: wait;
   opacity: 0.65;
@@ -1004,6 +1081,10 @@ text-decoration: underline;
   }
 
   .transaction-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .nfe-preview {
     grid-template-columns: 1fr 1fr;
   }
 

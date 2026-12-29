@@ -8,6 +8,29 @@ function isValidId(id) {
   return /^\d+$/.test(id);
 }
 
+async function validateCatalogOptions(body) {
+  const pool = getPostgresPool();
+  const checks = [
+    ["category", "Categoria", "financial_categories"],
+    ["paymentMethod", "Forma de pagamento", "financial_payment_methods"],
+    ["costCenter", "Centro de custo", "financial_cost_centers"],
+    ["bankAccount", "Conta bancária", "financial_bank_accounts"],
+  ];
+
+  for (const [field, label, table] of checks) {
+    const result = await pool.query(
+      `SELECT id
+       FROM ${table}
+       WHERE LOWER(name) = LOWER($1) AND active = TRUE`,
+      [body[field].trim()],
+    );
+    if (!result.rows[0]) {
+      return `${label} não encontrado no cadastro.`;
+    }
+  }
+  return null;
+}
+
 function mapTransaction(row) {
   const date =
     typeof row.transaction_date === "string"
@@ -78,6 +101,19 @@ export async function PATCH(request, context) {
     return Response.json(
       { error: "Preencha todos os campos com valores válidos." },
       { status: 400 },
+    );
+  }
+
+  try {
+    const catalogError = await validateCatalogOptions(body);
+    if (catalogError) {
+      return Response.json({ error: catalogError }, { status: 400 });
+    }
+  } catch (error) {
+    console.error("Failed to validate financial catalog options:", error);
+    return Response.json(
+      { error: "Não foi possível validar os cadastros financeiros." },
+      { status: 503 },
     );
   }
 

@@ -23,8 +23,17 @@ const money = new Intl.NumberFormat("pt-BR", {
 export default function FinancialDashboard() {
   const [transactions, setTransactions] = useState([]);
   const [counterparties, setCounterparties] = useState([]);
+  const [financialOptions, setFinancialOptions] = useState({
+    categories: [],
+    paymentMethods: [],
+    costCenters: [],
+    bankAccounts: [],
+  });
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
+  const [importFile, setImportFile] = useState(null);
+  const [importPreview, setImportPreview] = useState(null);
+  const [isImporting, setIsImporting] = useState(false);
   const [filters, setFilters] = useState({
     type: "",
     category: "",
@@ -37,6 +46,10 @@ export default function FinancialDashboard() {
     name: "",
     document: "",
     type: "both",
+  });
+  const [optionForm, setOptionForm] = useState({
+    kind: "categories",
+    name: "",
   });
 
   async function loadTransactions(nextFilters = filters) {
@@ -56,13 +69,18 @@ export default function FinancialDashboard() {
   useEffect(() => {
     async function loadInitialData() {
       try {
-        const [transactionsResponse, counterpartiesResponse] =
-          await Promise.all([
-            fetch("/api/v1/transactions"),
-            fetch("/api/v1/counterparties"),
-          ]);
+        const [
+          transactionsResponse,
+          counterpartiesResponse,
+          financialOptionsResponse,
+        ] = await Promise.all([
+          fetch("/api/v1/transactions"),
+          fetch("/api/v1/counterparties"),
+          fetch("/api/v1/financial-options"),
+        ]);
         const transactionsResult = await transactionsResponse.json();
         const counterpartiesResult = await counterpartiesResponse.json();
+        const financialOptionsResult = await financialOptionsResponse.json();
         if (!transactionsResponse.ok) {
           throw new Error(
             transactionsResult.error ||
@@ -75,8 +93,15 @@ export default function FinancialDashboard() {
               "Não foi possível carregar clientes e fornecedores.",
           );
         }
+        if (!financialOptionsResponse.ok) {
+          throw new Error(
+            financialOptionsResult.error ||
+              "Não foi possível carregar os cadastros financeiros.",
+          );
+        }
         setTransactions(transactionsResult.transactions);
         setCounterparties(counterpartiesResult.counterparties);
+        setFinancialOptions(financialOptionsResult);
         setMessage("");
       } catch (error) {
         setMessage(error.message);
@@ -95,14 +120,6 @@ export default function FinancialDashboard() {
       .reduce((sum, transaction) => sum + transaction.amount, 0);
     return { income, expense, balance: income - expense };
   }, [transactions]);
-
-  const categories = useMemo(
-    () =>
-      [
-        ...new Set(transactions.map((transaction) => transaction.category)),
-      ].sort(),
-    [transactions],
-  );
 
   function updateForm(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -123,6 +140,7 @@ export default function FinancialDashboard() {
         setMessage(result.error || "Não foi possível cadastrar.");
         return;
       }
+
       setCounterparties((current) =>
         [...current, result.counterparty].sort((a, b) =>
           a.name.localeCompare(b.name, "pt-BR"),
@@ -130,6 +148,36 @@ export default function FinancialDashboard() {
       );
       setCounterpartyForm({ name: "", document: "", type: "both" });
       setMessage("Cliente ou fornecedor cadastrado.");
+    } catch {
+      setMessage("Não foi possível conectar ao servidor.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function saveFinancialOption(event) {
+    event.preventDefault();
+    setIsSubmitting(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/v1/financial-options", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(optionForm),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setMessage(result.error || "Não foi possível cadastrar.");
+        return;
+      }
+      setFinancialOptions((current) => ({
+        ...current,
+        [optionForm.kind]: [...current[optionForm.kind], result.option].sort(
+          (a, b) => a.name.localeCompare(b.name, "pt-BR"),
+        ),
+      }));
+      setOptionForm((current) => ({ ...current, name: "" }));
+      setMessage("Cadastro financeiro incluído.");
     } catch {
       setMessage("Não foi possível conectar ao servidor.");
     } finally {
@@ -229,6 +277,60 @@ export default function FinancialDashboard() {
     loadTransactions(cleared).catch((error) => setMessage(error.message));
   }
 
+  async function importNfeFile(file) {
+    if (!file) return;
+
+    setImportFile(file);
+    setImportPreview(null);
+    setIsImporting(true);
+    setMessage("");
+
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetch("/api/v1/nfe/import", {
+        method: "POST",
+        body,
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          result.error || "Não foi possível importar o documento.",
+        );
+      }
+      setImportPreview(result.document);
+      setMessage("Dados da nota encontrados. Confira antes de lançar.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setIsImporting(false);
+    }
+  }
+
+  function useImportedData() {
+    if (!importPreview) return;
+
+    setEditingId(null);
+    setForm({
+      ...emptyForm,
+      description:
+        importPreview.description ||
+        `NF-e ${importPreview.number ? `nº ${importPreview.number}` : ""}`,
+      counterparty: importPreview.supplier || "",
+      category: "",
+      amount: importPreview.amount ? String(importPreview.amount) : "",
+      type: "expense",
+      paymentMethod: "",
+      costCenter: "",
+      bankAccount: "",
+      date: importPreview.date || new Date().toISOString().slice(0, 10),
+    });
+    setMessage(
+      "Dados importados no formulário. Revise e cadastre a transação.",
+    );
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   return (
     <main className="financial-main">
       <section className="financial-shell" aria-labelledby="financial-title">
@@ -254,6 +356,83 @@ export default function FinancialDashboard() {
             <strong>{money.format(totals.balance)}</strong>
           </article>
         </div>
+
+        <section className="financial-panel" aria-labelledby="nfe-import-title">
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">Importação automática</p>
+              <h2 id="nfe-import-title">Importar NF-e por XML ou PDF</h2>
+            </div>
+            {importPreview && (
+              <button
+                className="primary-button"
+                type="button"
+                onClick={useImportedData}
+              >
+                Usar dados no lançamento
+              </button>
+            )}
+          </div>
+
+          <div
+            className="nfe-dropzone"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              importNfeFile(event.dataTransfer.files[0]);
+            }}
+          >
+            <input
+              id="nfe-file"
+              className="nfe-file-input"
+              type="file"
+              accept=".xml,.pdf,application/xml,text/xml,application/pdf"
+              onChange={(event) => importNfeFile(event.target.files[0])}
+            />
+            <label htmlFor="nfe-file">
+              <strong>
+                {isImporting ? "Lendo documento..." : "Selecionar XML ou PDF"}
+              </strong>
+              <span>Arraste o arquivo aqui ou clique para escolher</span>
+              <small>Arquivos XML e DANFE PDF, até 10 MB</small>
+            </label>
+          </div>
+
+          {importFile && (
+            <p className="nfe-file-name">
+              Arquivo: <strong>{importFile.name}</strong>
+            </p>
+          )}
+
+          {importPreview && (
+            <div className="nfe-preview" aria-label="Prévia dos dados da NF-e">
+              <div>
+                <span>Fornecedor</span>
+                <strong>{importPreview.supplier || "Não identificado"}</strong>
+              </div>
+              <div>
+                <span>Nota</span>
+                <strong>{importPreview.number || "Não identificado"}</strong>
+              </div>
+              <div>
+                <span>Emissão</span>
+                <strong>
+                  {importPreview.date
+                    ? importPreview.date.split("-").reverse().join("/")
+                    : "Não identificada"}
+                </strong>
+              </div>
+              <div>
+                <span>Valor</span>
+                <strong>
+                  {importPreview.amount
+                    ? money.format(importPreview.amount)
+                    : "Não identificado"}
+                </strong>
+              </div>
+            </div>
+          )}
+        </section>
 
         <section
           className="financial-panel"
@@ -320,13 +499,19 @@ export default function FinancialDashboard() {
             </label>
             <label>
               Categoria
-              <input
+              <select
                 name="category"
                 value={form.category}
                 onChange={(event) => updateForm("category", event.target.value)}
-                maxLength={80}
                 required
-              />
+              >
+                <option value="">Selecione</option>
+                {financialOptions.categories.map((option) => (
+                  <option key={option.id} value={option.name}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
             </label>
             <label>
               Valor
@@ -352,39 +537,57 @@ export default function FinancialDashboard() {
             </label>
             <label>
               Forma de pagamento
-              <input
+              <select
                 name="paymentMethod"
                 value={form.paymentMethod}
                 onChange={(event) =>
                   updateForm("paymentMethod", event.target.value)
                 }
-                maxLength={80}
                 required
-              />
+              >
+                <option value="">Selecione</option>
+                {financialOptions.paymentMethods.map((option) => (
+                  <option key={option.id} value={option.name}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
             </label>
             <label>
               Centro de custo
-              <input
+              <select
                 name="costCenter"
                 value={form.costCenter}
                 onChange={(event) =>
                   updateForm("costCenter", event.target.value)
                 }
-                maxLength={80}
                 required
-              />
+              >
+                <option value="">Selecione</option>
+                {financialOptions.costCenters.map((option) => (
+                  <option key={option.id} value={option.name}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
             </label>
             <label>
               Conta bancária
-              <input
+              <select
                 name="bankAccount"
                 value={form.bankAccount}
                 onChange={(event) =>
                   updateForm("bankAccount", event.target.value)
                 }
-                maxLength={80}
                 required
-              />
+              >
+                <option value="">Selecione</option>
+                {financialOptions.bankAccounts.map((option) => (
+                  <option key={option.id} value={option.name}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
             </label>
             <label>
               Cliente / Fornecedor
@@ -480,6 +683,60 @@ export default function FinancialDashboard() {
           </form>
         </section>
 
+        <section
+          className="financial-panel"
+          aria-labelledby="financial-options-title"
+        >
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">Cadastros auxiliares</p>
+              <h2 id="financial-options-title">
+                Categoria, pagamento e contas
+              </h2>
+            </div>
+          </div>
+          <form className="transaction-form" onSubmit={saveFinancialOption}>
+            <label>
+              Tipo de cadastro
+              <select
+                value={optionForm.kind}
+                onChange={(event) =>
+                  setOptionForm((current) => ({
+                    ...current,
+                    kind: event.target.value,
+                  }))
+                }
+              >
+                <option value="categories">Categoria</option>
+                <option value="paymentMethods">Forma de pagamento</option>
+                <option value="costCenters">Centro de custo</option>
+                <option value="bankAccounts">Conta bancária</option>
+              </select>
+            </label>
+            <label>
+              Nome
+              <input
+                value={optionForm.name}
+                onChange={(event) =>
+                  setOptionForm((current) => ({
+                    ...current,
+                    name: event.target.value,
+                  }))
+                }
+                maxLength={80}
+                required
+              />
+            </label>
+            <button
+              className="primary-button"
+              disabled={isSubmitting}
+              type="submit"
+            >
+              Cadastrar opção
+            </button>
+          </form>
+        </section>
+
         {message && (
           <p className="financial-message" role="status" aria-live="polite">
             {message}
@@ -526,9 +783,9 @@ export default function FinancialDashboard() {
                 }
               >
                 <option value="">Todas</option>
-                {categories.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
+                {financialOptions.categories.map((category) => (
+                  <option key={category.id} value={category.name}>
+                    {category.name}
                   </option>
                 ))}
               </select>

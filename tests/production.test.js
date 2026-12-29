@@ -214,6 +214,46 @@ describe("production server", () => {
       expect(dashboardHtml).toContain("Despesas");
       expect(dashboardHtml).toContain("Saldo atual");
       expect(dashboardHtml).toContain("Cliente / Fornecedor");
+      expect(dashboardHtml).toContain("Importar NF-e por XML ou PDF");
+      expect(dashboardHtml).toContain("Cadastros auxiliares");
+
+      const anonymousImport = new FormData();
+      anonymousImport.append(
+        "file",
+        new Blob(["<NFe><infNFe/></NFe>"], { type: "application/xml" }),
+        "nfe.xml",
+      );
+      const anonymousImportResponse = await fetch(
+        `${baseUrl}/api/v1/nfe/import`,
+        {
+          method: "POST",
+          body: anonymousImport,
+        },
+      );
+      expect(anonymousImportResponse.status).toBe(401);
+
+      const xmlImport = new FormData();
+      xmlImport.append(
+        "file",
+        new Blob(
+          [
+            `<NFe><infNFe><ide><nNF>123456</nNF><dhEmi>2026-12-27T10:30:00-03:00</dhEmi></ide><emit><CNPJ>12345678000199</CNPJ><xNome>Fornecedor Fazenda Teste</xNome></emit><total><ICMSTot><vNF>1250.75</vNF></ICMSTot></total></infNFe></NFe>`,
+          ],
+          { type: "application/xml" },
+        ),
+        "nfe.xml",
+      );
+      const xmlImportResponse = await fetch(`${baseUrl}/api/v1/nfe/import`, {
+        method: "POST",
+        headers: { Cookie: financeCookie },
+        body: xmlImport,
+      });
+      expect(xmlImportResponse.status).toBe(200);
+      const xmlImportBody = await xmlImportResponse.json();
+      expect(xmlImportBody.document.number).toBe("123456");
+      expect(xmlImportBody.document.supplier).toBe("Fornecedor Fazenda Teste");
+      expect(xmlImportBody.document.amount).toBe(1250.75);
+      expect(xmlImportBody.document.date).toBe("2026-12-27");
 
       const counterpartyName = `Cliente integração ${randomUUID()}`;
       const counterpartyResponse = await fetch(
@@ -281,14 +321,14 @@ describe("production server", () => {
           body: JSON.stringify({
             ...createdBody.transaction,
             amount: 1300.25,
-            costCenter: "Comercial atualizado",
+            costCenter: "Administrativo",
           }),
         },
       );
       expect(updated.status).toBe(200);
       const updatedBody = await updated.json();
       expect(updatedBody.transaction.amount).toBe(1300.25);
-      expect(updatedBody.transaction.costCenter).toBe("Comercial atualizado");
+      expect(updatedBody.transaction.costCenter).toBe("Administrativo");
 
       const invalid = await fetch(`${baseUrl}/api/v1/transactions`, {
         method: "POST",
