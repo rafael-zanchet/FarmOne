@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 const emptyForm = {
   description: "",
+  documentNumber: "",
   counterparty: "",
   category: "",
   amount: "",
@@ -222,6 +223,7 @@ export default function FinancialDashboard() {
     setEditingId(transaction.id);
     setForm({
       description: transaction.description,
+      documentNumber: transaction.documentNumber || "",
       counterparty: transaction.counterparty,
       category: transaction.category,
       amount: String(transaction.amount),
@@ -316,6 +318,7 @@ export default function FinancialDashboard() {
       description:
         importPreview.description ||
         `NF-e ${importPreview.number ? `nº ${importPreview.number}` : ""}`,
+      documentNumber: importPreview.number || "",
       counterparty: importPreview.supplier || "",
       category: "",
       amount: importPreview.amount ? String(importPreview.amount) : "",
@@ -472,6 +475,17 @@ export default function FinancialDashboard() {
                 }
                 maxLength={120}
                 required
+              />
+            </label>
+            <label>
+              Número do documento
+              <input
+                name="documentNumber"
+                value={form.documentNumber}
+                onChange={(event) =>
+                  updateForm("documentNumber", event.target.value)
+                }
+                maxLength={80}
               />
             </label>
             <label>
@@ -834,6 +848,7 @@ export default function FinancialDashboard() {
                 <tr>
                   <th>Data</th>
                   <th>Descrição</th>
+                  <th>Número do documento</th>
                   <th>Cliente/fornecedor</th>
                   <th>Tipo</th>
                   <th>Categoria</th>
@@ -850,6 +865,7 @@ export default function FinancialDashboard() {
                   <tr key={transaction.id}>
                     <td>{transaction.date.split("-").reverse().join("/")}</td>
                     <td>{transaction.description}</td>
+                    <td>{transaction.documentNumber || "-"}</td>
                     <td>{transaction.counterparty}</td>
                     <td>
                       <span className={`type-badge ${transaction.type}`}>

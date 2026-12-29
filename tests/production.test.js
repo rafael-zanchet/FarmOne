@@ -279,6 +279,7 @@ describe("production server", () => {
         method: "POST",
         body: JSON.stringify({
           description,
+          documentNumber: "NF-2026-001234",
           category: "Vendas",
           amount: 1250.75,
           type: "income",
@@ -297,6 +298,7 @@ describe("production server", () => {
       const createdBody = await created.json();
       transactionId = createdBody.transaction.id;
       expect(createdBody.transaction.counterpartyId).toBe(counterpartyId);
+      expect(createdBody.transaction.documentNumber).toBe("NF-2026-001234");
 
       const filtered = await fetch(
         `${baseUrl}/api/v1/transactions?type=income&category=Vendas&from=2026-12-01&to=2026-12-31`,
@@ -306,7 +308,9 @@ describe("production server", () => {
       const filteredBody = await filtered.json();
       expect(
         filteredBody.transactions.some(
-          (transaction) => transaction.id === transactionId,
+          (transaction) =>
+            transaction.id === transactionId &&
+            transaction.documentNumber === "NF-2026-001234",
         ),
       ).toBe(true);
 
@@ -322,6 +326,7 @@ describe("production server", () => {
             ...createdBody.transaction,
             amount: 1300.25,
             costCenter: "Administrativo",
+            documentNumber: "NF-2026-005678",
           }),
         },
       );
@@ -329,6 +334,7 @@ describe("production server", () => {
       const updatedBody = await updated.json();
       expect(updatedBody.transaction.amount).toBe(1300.25);
       expect(updatedBody.transaction.costCenter).toBe("Administrativo");
+      expect(updatedBody.transaction.documentNumber).toBe("NF-2026-005678");
 
       const invalid = await fetch(`${baseUrl}/api/v1/transactions`, {
         method: "POST",
