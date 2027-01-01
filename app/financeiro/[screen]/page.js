@@ -4,6 +4,7 @@ import { authorizePermissionToken } from "../../../lib/admin.js";
 import { SESSION_COOKIE_NAME } from "../../../lib/auth.js";
 import FinancialCatalog from "../../../components/financial-catalog.js";
 import FinancialCounterpartyImport from "../../../components/financial-counterparty-import.js";
+import FinancialExpenseImport from "../../../components/financial-expense-import.js";
 import FinancialDashboard from "../../../components/financial-dashboard.js";
 import SiteNavigation from "../../../components/site-navigation.js";
 
@@ -15,6 +16,7 @@ const screens = {
   "formas-de-pagamento": { catalog: "paymentMethods" },
   "centro-de-custo": { catalog: "costCenters" },
   "contas-bancarias": { catalog: "bankAccounts" },
+  "importar-despesas": { expenseImport: true },
   "importar-clientes-fornecedores": { importCsv: true },
 };
 
@@ -40,6 +42,8 @@ export default async function FinanceiroScreenPage({ params }) {
       <SiteNavigation />
       {configuration.catalog ? (
         <FinancialCatalog kind={configuration.catalog} />
+      ) : configuration.expenseImport ? (
+        <FinancialExpenseImport />
       ) : configuration.importCsv ? (
         <FinancialCounterpartyImport />
       ) : (

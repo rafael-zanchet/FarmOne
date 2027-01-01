@@ -226,6 +226,7 @@ describe("production server", () => {
           "/financeiro/importar-clientes-fornecedores",
           "Importar clientes e fornecedores",
         ],
+        ["/financeiro/importar-despesas", "Importar despesas por CSV"],
         ["/financeiro/categorias", "Categorias"],
         ["/financeiro/formas-de-pagamento", "Formas de pagamento"],
         ["/financeiro/centro-de-custo", "Centro de custo"],
@@ -241,6 +242,25 @@ describe("production server", () => {
           expect(screenHtml).toContain(title.slice("Lançamento de ".length));
         } else {
           expect(screenHtml).toContain(title);
+        }
+        if (path === "/financeiro/importar-despesas") {
+          for (const header of [
+            "Data vencimento",
+            "Código",
+            "Fornecedor",
+            "Lançamento",
+            "Plano de contas",
+            "Forma de pagamento",
+            "Centro de custo",
+            "Conta bancária",
+            "Parcelas",
+            "Valor total",
+            "Status",
+            "Data pagamento",
+            "Observação",
+          ]) {
+            expect(screenHtml).toContain(header);
+          }
         }
       }
 
