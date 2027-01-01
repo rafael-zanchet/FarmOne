@@ -62,6 +62,9 @@ export default function SiteNavigation() {
                   <Link href="/financeiro/importar-clientes-fornecedores">
                     Importar clientes/fornecedores (CSV)
                   </Link>
+                  <Link href="/financeiro/importar-despesas">
+                    Importar despesas (CSV)
+                  </Link>
                   <Link href="/financeiro/categorias">Categorias</Link>
                   <Link href="/financeiro/formas-de-pagamento">
                     Formas de pagamento
