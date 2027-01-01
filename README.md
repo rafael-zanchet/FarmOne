@@ -74,7 +74,8 @@ As senhas sao armazenadas com scrypt e as sessoes usam cookies HttpOnly.
 
 O menu Financeiro separa lançamentos de despesas e receitas dos cadastros de
 clientes/fornecedores, categorias, formas de pagamento, centros de custo e
-contas bancárias. Cada tela permite cadastrar, editar e excluir registros; as
+contas bancárias. Lançamentos podem ficar com status Aberto ou Confirmado,
+iniciando como Aberto. Cada tela permite cadastrar, editar e excluir registros; as
 alterações ficam no histórico financeiro com data, hora, usuário e valores
 anteriores e atualizados. O histórico é armazenado em `financial_audit_log` no
 PostgreSQL. O acesso ao módulo e às rotas financeiras exige uma sessão válida e

@@ -44,6 +44,7 @@ function mapTransaction(row) {
     category: row.category,
     amount: Number(row.amount),
     type: row.transaction_type,
+    status: row.status,
     paymentMethod: row.payment_method,
     costCenter: row.cost_center,
     bankAccount: row.bank_account,
@@ -89,6 +90,8 @@ export async function PATCH(request, context) {
     typeof body.category !== "string" ||
     !body.category.trim() ||
     !["income", "expense"].includes(body.type) ||
+    (body.status !== undefined &&
+      !["open", "confirmed"].includes(body.status)) ||
     !Number.isFinite(amount) ||
     amount <= 0 ||
     typeof body.paymentMethod !== "string" ||
@@ -157,9 +160,9 @@ export async function PATCH(request, context) {
              SET description = $1, category = $2, amount = $3,
                  transaction_type = $4, payment_method = $5,
                  cost_center = $6, bank_account = $7, counterparty_id = $8,
-                 transaction_date = $9,
+                 transaction_date = $9, status = $10,
                  updated_at = CURRENT_TIMESTAMP
-             WHERE id = $10
+             WHERE id = $11
              RETURNING *
            )
            SELECT updated.*,
@@ -177,6 +180,7 @@ export async function PATCH(request, context) {
             body.bankAccount.trim(),
             counterpartyId,
             body.date,
+            body.status ?? before.rows[0].status,
             id,
           ],
         );
