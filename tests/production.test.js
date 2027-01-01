@@ -121,6 +121,7 @@ describe("production server", () => {
     let transactionId;
     let defaultStatusTransactionId;
     let counterpartyId;
+    let importedCounterpartyIds = [];
     let postgresConnected = false;
 
     try {
@@ -221,6 +222,10 @@ describe("production server", () => {
       for (const [path, title] of [
         ["/financeiro/receitas", "Lançamento de receitas"],
         ["/financeiro/clientes-fornecedores", "Clientes/Fornecedores"],
+        [
+          "/financeiro/importar-clientes-fornecedores",
+          "Importar clientes e fornecedores",
+        ],
         ["/financeiro/categorias", "Categorias"],
         ["/financeiro/formas-de-pagamento", "Formas de pagamento"],
         ["/financeiro/centro-de-custo", "Centro de custo"],
@@ -297,6 +302,151 @@ describe("production server", () => {
         },
       );
       expect(anonymousImportResponse.status).toBe(401);
+
+      const anonymousCsvImport = await fetch(
+        `${baseUrl}/api/v1/counterparties/import-csv`,
+        { method: "POST" },
+      );
+      expect(anonymousCsvImport.status).toBe(401);
+
+      const csvHeaders = [
+        "Tipo",
+        "Ativo",
+        "Nome",
+        "CPF",
+        "RG",
+        '"Data de Nascimento"',
+        "CNPJ",
+        '"Razão Social"',
+        '"Inscrição Estadual"',
+        '"Tipo de Contribuinte"',
+        '"Inscrição Municipal"',
+        "E-mail",
+        "Telefone",
+        "Celular",
+        "CEP",
+        "Endereço",
+        "Número",
+        "Complemento",
+        "Bairro",
+        "Cidade",
+      ];
+      const csvEscape = (value) =>
+        /[;"\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+      const csvName = `Fornecedor importado ${randomUUID()}`;
+      const cpf = randomUUID().replace(/\D/g, "").padEnd(11, "0").slice(0, 11);
+      const cnpj = randomUUID().replace(/\D/g, "").padEnd(14, "0").slice(0, 14);
+      const csvRow = (name, type, rowCpf, rowCnpj, active = "Sim") =>
+        [
+          type,
+          active,
+          name,
+          rowCpf,
+          "RG-CSV-123",
+          "15/06/1985",
+          rowCnpj,
+          'Fazenda; "Razão" Social',
+          "IE-123",
+          "Contribuinte ICMS",
+          "IM-123",
+          "csv@example.test",
+          "(11) 1234-5678",
+          "(11) 91234-5678",
+          "12345-678",
+          "Rua das Flores",
+          "42",
+          "Sala 2",
+          "Centro",
+          "São Paulo",
+        ]
+          .map(csvEscape)
+          .join(";");
+      const csvContents = [
+        csvHeaders.join(";"),
+        csvRow(csvName, "Fornecedor", cpf, cnpj),
+        csvRow(`${csvName} duplicado`, "Cliente", cpf, ""),
+        csvRow(`${csvName} inativo`, "Cliente", "", "", "Não"),
+        csvRow(`${csvName} inválido`, "Outro", "", ""),
+      ].join("\r\n");
+      const csvForm = new FormData();
+      csvForm.append(
+        "file",
+        new Blob([`\uFEFF${csvContents}`], { type: "text/csv" }),
+        "clientes-fornecedores.csv",
+      );
+      const csvImportResponse = await fetch(
+        `${baseUrl}/api/v1/counterparties/import-csv`,
+        {
+          method: "POST",
+          headers: { Cookie: financeCookie },
+          body: csvForm,
+        },
+      );
+      expect(csvImportResponse.status).toBe(200);
+      const csvImportBody = await csvImportResponse.json();
+      expect(csvImportBody.total).toBe(4);
+      expect(csvImportBody.imported).toBe(2);
+      expect(csvImportBody.skipped).toHaveLength(1);
+      expect(csvImportBody.skipped[0].line).toBe(3);
+      expect(csvImportBody.errors).toHaveLength(1);
+      expect(csvImportBody.errors[0].line).toBe(5);
+
+      const importedCounterparties = await fetch(
+        `${baseUrl}/api/v1/counterparties?includeInactive=true`,
+        { headers: { Cookie: financeCookie } },
+      );
+      const importedBody = await importedCounterparties.json();
+      const importedCounterparty = importedBody.counterparties.find(
+        (candidate) => candidate.name === csvName,
+      );
+      importedCounterpartyIds = importedCounterparty
+        ? [importedCounterparty.id]
+        : [];
+      expect(importedCounterparty).toMatchObject({
+        type: "supplier",
+        active: true,
+        cpf,
+        rg: "RG-CSV-123",
+        birthDate: "1985-06-15",
+        cnpj,
+        legalName: 'Fazenda; "Razão" Social',
+        stateRegistration: "IE-123",
+        taxpayerType: "Contribuinte ICMS",
+        municipalRegistration: "IM-123",
+        email: "csv@example.test",
+        phone: "(11) 1234-5678",
+        mobile: "(11) 91234-5678",
+        postalCode: "12345-678",
+        address: "Rua das Flores",
+        addressNumber: "42",
+        complement: "Sala 2",
+        neighborhood: "Centro",
+        city: "São Paulo",
+      });
+      const importedInactiveCounterparty = importedBody.counterparties.find(
+        (candidate) => candidate.name === `${csvName} inativo`,
+      );
+      expect(importedInactiveCounterparty?.active).toBe(false);
+      const importedUpdate = await fetch(
+        `${baseUrl}/api/v1/counterparties/${importedCounterparty.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: financeCookie,
+          },
+          body: JSON.stringify({
+            ...importedCounterparty,
+            city: "Campinas",
+            active: false,
+          }),
+        },
+      );
+      expect(importedUpdate.status).toBe(200);
+      const importedUpdateBody = await importedUpdate.json();
+      expect(importedUpdateBody.counterparty.city).toBe("Campinas");
+      expect(importedUpdateBody.counterparty.active).toBe(false);
+      importedCounterpartyIds.push(importedInactiveCounterparty.id);
 
       const xmlImport = new FormData();
       xmlImport.append(
@@ -513,6 +663,27 @@ describe("production server", () => {
             .map((change) => change.action),
         ).toEqual(expect.arrayContaining(["create", "update", "delete"]));
       }
+      for (const entityId of importedCounterpartyIds) {
+        expect(
+          changes.some(
+            (change) =>
+              change.entity_type === "counterparties" &&
+              change.entity_id === entityId &&
+              change.user_email === financeEmail &&
+              change.action === "create" &&
+              Number.isFinite(Date.parse(change.changed_at)),
+          ),
+        ).toBe(true);
+      }
+      expect(
+        changes.some(
+          (change) =>
+            change.entity_type === "counterparties" &&
+            change.entity_id === importedCounterpartyIds[0] &&
+            change.user_email === financeEmail &&
+            change.action === "update",
+        ),
+      ).toBe(true);
       expect(
         changes
           .filter(
@@ -566,6 +737,12 @@ describe("production server", () => {
           await postgres.query(
             "DELETE FROM financial_counterparties WHERE id = $1",
             [counterpartyId],
+          );
+        }
+        if (importedCounterpartyIds.length > 0) {
+          await postgres.query(
+            "DELETE FROM financial_counterparties WHERE id = ANY($1::BIGINT[])",
+            [importedCounterpartyIds],
           );
         }
         await postgres.end();
