@@ -1059,6 +1059,24 @@ text-decoration: underline;
   color: #a23d2b;
 }
 
+.status-badge {
+  display: inline-flex;
+  padding: 5px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.status-badge.open {
+  background: #fff3d6;
+  color: #815a00;
+}
+
+.status-badge.confirmed {
+  background: #e8f4ed;
+  color: #287a4d;
+}
+
 .table-actions {
   justify-content: flex-start;
   gap: 7px;

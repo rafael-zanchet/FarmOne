@@ -7,6 +7,7 @@ const emptyForm = {
   description: "",
   counterparty: "",
   category: "",
+  status: "open",
   amount: "",
   type: "expense",
   paymentMethod: "",
@@ -158,6 +159,7 @@ export default function FinancialDashboard({ transactionType }) {
       description: transaction.description,
       counterparty: transaction.counterparty,
       category: transaction.category,
+      status: transaction.status,
       amount: String(transaction.amount),
       type: transaction.type,
       paymentMethod: transaction.paymentMethod,
@@ -458,6 +460,18 @@ export default function FinancialDashboard({ transactionType }) {
               </select>
             </label>
             <label>
+              Status
+              <select
+                name="status"
+                value={form.status}
+                onChange={(event) => updateForm("status", event.target.value)}
+                required
+              >
+                <option value="open">Aberto</option>
+                <option value="confirmed">Confirmado</option>
+              </select>
+            </label>
+            <label>
               Valor
               <input
                 name="amount"
@@ -647,6 +661,7 @@ export default function FinancialDashboard({ transactionType }) {
                   <th>Descrição</th>
                   <th>Cliente/fornecedor</th>
                   <th>Tipo</th>
+                  <th>Status</th>
                   <th>Categoria</th>
                   <th>Pagamento</th>
                   <th>Centro de custo</th>
@@ -665,6 +680,13 @@ export default function FinancialDashboard({ transactionType }) {
                     <td>
                       <span className={`type-badge ${transaction.type}`}>
                         {transaction.type === "income" ? "Receita" : "Despesa"}
+                      </span>
+                    </td>
+                    <td>
+                      <span className={`status-badge ${transaction.status}`}>
+                        {transaction.status === "confirmed"
+                          ? "Confirmado"
+                          : "Aberto"}
                       </span>
                     </td>
                     <td>{transaction.category}</td>

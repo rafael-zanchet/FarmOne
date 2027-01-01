@@ -27,6 +27,13 @@ function validateTransaction(body) {
     return "Tipo da transação inválido.";
   }
 
+  if (
+    body.status !== undefined &&
+    !["open", "confirmed"].includes(body.status)
+  ) {
+    return "Status do lançamento inválido.";
+  }
+
   const amount = Number(body.amount);
   if (!Number.isFinite(amount) || amount <= 0) {
     return "Informe um valor válido maior que zero.";
@@ -74,6 +81,7 @@ function mapTransaction(row) {
     category: row.category,
     amount: Number(row.amount),
     type: row.transaction_type,
+    status: row.status,
     paymentMethod: row.payment_method,
     costCenter: row.cost_center,
     bankAccount: row.bank_account,
@@ -208,8 +216,8 @@ export async function POST(request) {
         const result = await client.query(
           `INSERT INTO financial_transactions
             (description, category, amount, transaction_type, payment_method,
-             cost_center, bank_account, counterparty_id, transaction_date)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+             cost_center, bank_account, counterparty_id, transaction_date, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
            RETURNING *`,
           [
             body.description.trim(),
@@ -221,6 +229,7 @@ export async function POST(request) {
             body.bankAccount.trim(),
             counterpartyId,
             body.date,
+            body.status ?? "open",
           ],
         );
         const row = result.rows[0];

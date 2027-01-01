@@ -119,6 +119,7 @@ describe("production server", () => {
     const passwordHash = await hashPassword("FarmOne finance test password");
     const description = `Venda de integração ${randomUUID()}`;
     let transactionId;
+    let defaultStatusTransactionId;
     let counterpartyId;
     let postgresConnected = false;
 
@@ -213,6 +214,8 @@ describe("production server", () => {
       expect(dashboardHtml).toContain("despesas");
       expect(dashboardHtml).toContain("Cliente/fornecedor");
       expect(dashboardHtml).toContain("Despesas");
+      expect(dashboardHtml).toContain("Aberto");
+      expect(dashboardHtml).toContain("Confirmado");
       expect(dashboardHtml).toContain("Importar NF-e por XML ou PDF");
 
       for (const [path, title] of [
@@ -360,6 +363,7 @@ describe("production server", () => {
         body: JSON.stringify({
           description,
           category: "Vendas",
+          status: "confirmed",
           amount: 1250.75,
           type: "income",
           paymentMethod: "PIX",
@@ -377,6 +381,32 @@ describe("production server", () => {
       const createdBody = await created.json();
       transactionId = createdBody.transaction.id;
       expect(createdBody.transaction.counterpartyId).toBe(counterpartyId);
+      expect(createdBody.transaction.status).toBe("confirmed");
+
+      const defaultStatusCreated = await fetch(
+        `${baseUrl}/api/v1/transactions`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: financeCookie,
+          },
+          body: JSON.stringify({
+            description: `Status padrão ${randomUUID()}`,
+            category: "Vendas",
+            amount: 10,
+            type: "expense",
+            paymentMethod: "PIX",
+            costCenter: "Comercial",
+            bankAccount: "Conta principal",
+            date: "2026-12-27",
+          }),
+        },
+      );
+      expect(defaultStatusCreated.status).toBe(201);
+      const defaultStatusBody = await defaultStatusCreated.json();
+      defaultStatusTransactionId = defaultStatusBody.transaction.id;
+      expect(defaultStatusBody.transaction.status).toBe("open");
 
       const filtered = await fetch(
         `${baseUrl}/api/v1/transactions?type=income&category=Vendas&from=2026-12-01&to=2026-12-31`,
@@ -400,6 +430,7 @@ describe("production server", () => {
           },
           body: JSON.stringify({
             ...createdBody.transaction,
+            status: "open",
             amount: 1300.25,
             costCenter: "Administrativo",
           }),
@@ -409,6 +440,7 @@ describe("production server", () => {
       const updatedBody = await updated.json();
       expect(updatedBody.transaction.amount).toBe(1300.25);
       expect(updatedBody.transaction.costCenter).toBe("Administrativo");
+      expect(updatedBody.transaction.status).toBe("open");
 
       const invalid = await fetch(`${baseUrl}/api/v1/transactions`, {
         method: "POST",
@@ -417,10 +449,15 @@ describe("production server", () => {
           Cookie: financeCookie,
         },
         body: JSON.stringify({
-          description: "",
-          category: "",
-          amount: 0,
+          description: `Lançamento inválido ${randomUUID()}`,
+          category: "Vendas",
+          amount: 10,
           type: "expense",
+          paymentMethod: "PIX",
+          costCenter: "Comercial",
+          bankAccount: "Conta principal",
+          date: "2026-12-27",
+          status: "invalid",
         }),
       });
       expect(invalid.status).toBe(400);
@@ -434,6 +471,16 @@ describe("production server", () => {
       );
       expect(deleted.status).toBe(200);
       transactionId = null;
+
+      const defaultStatusDeleted = await fetch(
+        `${baseUrl}/api/v1/transactions/${defaultStatusTransactionId}`,
+        {
+          method: "DELETE",
+          headers: { Cookie: financeCookie },
+        },
+      );
+      expect(defaultStatusDeleted.status).toBe(200);
+      defaultStatusTransactionId = null;
 
       const counterpartyDelete = await fetch(
         `${baseUrl}/api/v1/counterparties/${counterpartyId}`,
@@ -493,6 +540,15 @@ describe("production server", () => {
             method: "DELETE",
             headers: { Cookie: `${SESSION_COOKIE_NAME}=${financeToken}` },
           });
+        }
+        if (defaultStatusTransactionId) {
+          await fetch(
+            `${baseUrl}/api/v1/transactions/${defaultStatusTransactionId}`,
+            {
+              method: "DELETE",
+              headers: { Cookie: `${SESSION_COOKIE_NAME}=${financeToken}` },
+            },
+          );
         }
         await postgres.query(
           "DELETE FROM app_users WHERE email = ANY($1::TEXT[])",
