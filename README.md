@@ -72,13 +72,13 @@ O cadastro usa email e senha (minimo de 12 caracteres), envia um link de
 confirmacao com validade de 24 horas e so permite login depois da confirmacao.
 As senhas sao armazenadas com scrypt e as sessoes usam cookies HttpOnly.
 
-Na rota `/financeiro`, o módulo financeiro permite cadastrar receitas e despesas,
-informar número do documento, cliente/fornecedor, categoria, forma de pagamento,
-centro de custo e conta bancária, filtrar lançamentos por período e editar ou
-excluir movimentações. Os dados ficam persistidos na tabela
-`financial_transactions` do PostgreSQL. O acesso ao módulo e às rotas de
-transações exige uma sessão válida e a permissão “Acessar controle financeiro”,
-concedida em um perfil.
+O menu Financeiro separa lançamentos de despesas e receitas dos cadastros de
+clientes/fornecedores, categorias, formas de pagamento, centros de custo e
+contas bancárias. Cada tela permite cadastrar, editar e excluir registros; as
+alterações ficam no histórico financeiro com data, hora, usuário e valores
+anteriores e atualizados. O histórico é armazenado em `financial_audit_log` no
+PostgreSQL. O acesso ao módulo e às rotas financeiras exige uma sessão válida e
+a permissão “Acessar controle financeiro”, concedida em um perfil.
 
 A rota `GET /api/v1/status` retorna a data/hora atual e informacoes do banco.
 Os testes E2E usam o servidor de producao, PostgreSQL e Mailcatcher reais;

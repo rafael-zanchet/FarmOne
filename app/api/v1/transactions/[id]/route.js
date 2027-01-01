@@ -1,4 +1,5 @@
 import { authorizeAdminRequest } from "../../../../../lib/admin.js";
+import { withFinancialAudit } from "../../../../../lib/financial-audit.js";
 import { getPostgresPool } from "../../../../../lib/postgres.js";
 
 export const runtime = "nodejs";
@@ -54,8 +55,9 @@ function mapTransaction(row) {
 }
 
 export async function PATCH(request, context) {
+  let access;
   try {
-    const access = await authorizeAdminRequest(request, ["finance.manage"]);
+    access = await authorizeAdminRequest(request, ["finance.manage"]);
     if (access.response) {
       return access.response;
     }
@@ -140,42 +142,60 @@ export async function PATCH(request, context) {
       }
     }
 
-    const result = await getPostgresPool().query(
-      `WITH updated AS (
-         UPDATE financial_transactions
-         SET description = $1, category = $2, amount = $3,
-             transaction_type = $4, payment_method = $5,
-             cost_center = $6, bank_account = $7, counterparty_id = $8,
-             transaction_date = $9,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE id = $10
-         RETURNING *
-       )
-       SELECT updated.*,
-              counterparties.name AS counterparty_name
-       FROM updated
-       LEFT JOIN financial_counterparties AS counterparties
-         ON counterparties.id = updated.counterparty_id`,
-      [
-        body.description.trim(),
-        body.category.trim(),
-        amount,
-        body.type,
-        body.paymentMethod.trim(),
-        body.costCenter.trim(),
-        body.bankAccount.trim(),
-        counterpartyId,
-        body.date,
-        id,
-      ],
+    const transaction = await withFinancialAudit(
+      access.user,
+      { action: "update", entityType: "transactions" },
+      async (client) => {
+        const before = await client.query(
+          "SELECT * FROM financial_transactions WHERE id = $1 FOR UPDATE",
+          [id],
+        );
+        if (!before.rows[0]) return null;
+        const result = await client.query(
+          `WITH updated AS (
+             UPDATE financial_transactions
+             SET description = $1, category = $2, amount = $3,
+                 transaction_type = $4, payment_method = $5,
+                 cost_center = $6, bank_account = $7, counterparty_id = $8,
+                 transaction_date = $9,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = $10
+             RETURNING *
+           )
+           SELECT updated.*,
+                  counterparties.name AS counterparty_name
+           FROM updated
+           LEFT JOIN financial_counterparties AS counterparties
+             ON counterparties.id = updated.counterparty_id`,
+          [
+            body.description.trim(),
+            body.category.trim(),
+            amount,
+            body.type,
+            body.paymentMethod.trim(),
+            body.costCenter.trim(),
+            body.bankAccount.trim(),
+            counterpartyId,
+            body.date,
+            id,
+          ],
+        );
+        const row = result.rows[0];
+        return {
+          id: row.id,
+          oldValues: before.rows[0],
+          newValues: row,
+          result: mapTransaction(row),
+        };
+      },
     );
-    if (!result.rows[0]) {
+    if (!transaction) {
       return Response.json(
         { error: "Transação não encontrada." },
         { status: 404 },
       );
     }
-    return Response.json({ transaction: mapTransaction(result.rows[0]) });
+    return Response.json({ transaction });
   } catch (error) {
     console.error("Failed to update financial transaction:", error);
     return Response.json(
@@ -186,8 +206,9 @@ export async function PATCH(request, context) {
 }
 
 export async function DELETE(request, context) {
+  let access;
   try {
-    const access = await authorizeAdminRequest(request, ["finance.manage"]);
+    access = await authorizeAdminRequest(request, ["finance.manage"]);
     if (access.response) {
       return access.response;
     }
@@ -205,17 +226,33 @@ export async function DELETE(request, context) {
   }
 
   try {
-    const result = await getPostgresPool().query(
-      "DELETE FROM financial_transactions WHERE id = $1 RETURNING id",
-      [id],
+    const deleted = await withFinancialAudit(
+      access.user,
+      { action: "delete", entityType: "transactions" },
+      async (client) => {
+        const before = await client.query(
+          "SELECT * FROM financial_transactions WHERE id = $1 FOR UPDATE",
+          [id],
+        );
+        if (!before.rows[0]) return null;
+        await client.query("DELETE FROM financial_transactions WHERE id = $1", [
+          id,
+        ]);
+        return {
+          id,
+          oldValues: before.rows[0],
+          newValues: null,
+          result: { deleted: true },
+        };
+      },
     );
-    if (!result.rows[0]) {
+    if (!deleted) {
       return Response.json(
         { error: "Transação não encontrada." },
         { status: 404 },
       );
     }
-    return Response.json({ deleted: true });
+    return Response.json(deleted);
   } catch (error) {
     console.error("Failed to delete financial transaction:", error);
     return Response.json(

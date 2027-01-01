@@ -1,4 +1,5 @@
 import { authorizeAdminRequest } from "../../../../lib/admin.js";
+import { withFinancialAudit } from "../../../../lib/financial-audit.js";
 import { getPostgresPool } from "../../../../lib/postgres.js";
 
 export const runtime = "nodejs";
@@ -138,8 +139,9 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  let access;
   try {
-    const access = await authorizeAdminRequest(request, ["finance.manage"]);
+    access = await authorizeAdminRequest(request, ["finance.manage"]);
     if (access.response) {
       return access.response;
     }
@@ -199,36 +201,44 @@ export async function POST(request) {
       }
     }
 
-    const result = await getPostgresPool().query(
-      `INSERT INTO financial_transactions
-        (description, category, amount, transaction_type, payment_method,
-         cost_center, bank_account, counterparty_id, transaction_date)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       RETURNING *`,
-      [
-        body.description.trim(),
-        body.category.trim(),
-        Number(body.amount),
-        body.type,
-        body.paymentMethod.trim(),
-        body.costCenter.trim(),
-        body.bankAccount.trim(),
-        counterpartyId,
-        body.date,
-      ],
+    const transaction = await withFinancialAudit(
+      access.user,
+      { action: "create", entityType: "transactions" },
+      async (client) => {
+        const result = await client.query(
+          `INSERT INTO financial_transactions
+            (description, category, amount, transaction_type, payment_method,
+             cost_center, bank_account, counterparty_id, transaction_date)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           RETURNING *`,
+          [
+            body.description.trim(),
+            body.category.trim(),
+            Number(body.amount),
+            body.type,
+            body.paymentMethod.trim(),
+            body.costCenter.trim(),
+            body.bankAccount.trim(),
+            counterpartyId,
+            body.date,
+          ],
+        );
+        const row = result.rows[0];
+        if (counterpartyId) {
+          const counterparty = await client.query(
+            "SELECT name FROM financial_counterparties WHERE id = $1",
+            [counterpartyId],
+          );
+          row.counterparty_name = counterparty.rows[0]?.name || null;
+        }
+        return {
+          id: row.id,
+          newValues: row,
+          result: mapTransaction(row),
+        };
+      },
     );
-    const transaction = result.rows[0];
-    if (counterpartyId) {
-      const counterparty = await getPostgresPool().query(
-        "SELECT name FROM financial_counterparties WHERE id = $1",
-        [counterpartyId],
-      );
-      transaction.counterparty_name = counterparty.rows[0]?.name || null;
-    }
-    return Response.json(
-      { transaction: mapTransaction(transaction) },
-      { status: 201 },
-    );
+    return Response.json({ transaction }, { status: 201 });
   } catch (error) {
     console.error("Failed to create financial transaction:", error);
     return Response.json(

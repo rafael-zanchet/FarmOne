@@ -1,4 +1,5 @@
 import { authorizeAdminRequest } from "../../../../lib/admin.js";
+import { withFinancialAudit } from "../../../../lib/financial-audit.js";
 import { getPostgresPool } from "../../../../lib/postgres.js";
 
 export const runtime = "nodejs";
@@ -39,8 +40,9 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  let access;
   try {
-    const access = await authorizeAdminRequest(request, ["finance.manage"]);
+    access = await authorizeAdminRequest(request, ["finance.manage"]);
     if (access.response) {
       return access.response;
     }
@@ -72,22 +74,31 @@ export async function POST(request) {
   }
 
   try {
-    const result = await getPostgresPool().query(
-      `INSERT INTO financial_counterparties (name, document, party_type)
-       VALUES ($1, $2, $3)
-       RETURNING *`,
-      [
-        body.name.trim(),
-        typeof body.document === "string" && body.document.trim()
-          ? body.document.trim()
-          : null,
-        body.type,
-      ],
+    const counterparty = await withFinancialAudit(
+      access.user,
+      { action: "create", entityType: "counterparties" },
+      async (client) => {
+        const result = await client.query(
+          `INSERT INTO financial_counterparties (name, document, party_type)
+           VALUES ($1, $2, $3)
+           RETURNING *`,
+          [
+            body.name.trim(),
+            typeof body.document === "string" && body.document.trim()
+              ? body.document.trim()
+              : null,
+            body.type,
+          ],
+        );
+        const row = result.rows[0];
+        return {
+          id: row.id,
+          newValues: row,
+          result: mapCounterparty(row),
+        };
+      },
     );
-    return Response.json(
-      { counterparty: mapCounterparty(result.rows[0]) },
-      { status: 201 },
-    );
+    return Response.json({ counterparty }, { status: 201 });
   } catch (error) {
     if (error.code === "23505") {
       return Response.json(

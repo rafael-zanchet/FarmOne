@@ -1,10 +1,11 @@
 import { authorizeAdminRequest } from "../../../../lib/admin.js";
+import { withFinancialAudit } from "../../../../lib/financial-audit.js";
 import { getPostgresPool } from "../../../../lib/postgres.js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const catalogs = {
+export const catalogs = {
   categories: {
     table: "financial_categories",
   },
@@ -68,16 +69,25 @@ export async function POST(request) {
     }
 
     const catalog = catalogs[body.kind];
-    const result = await getPostgresPool().query(
-      `INSERT INTO ${catalog.table} (name)
-       VALUES ($1)
-       RETURNING id, name`,
-      [body.name.trim()],
+    const option = await withFinancialAudit(
+      access.user,
+      { action: "create", entityType: body.kind },
+      async (client) => {
+        const result = await client.query(
+          `INSERT INTO ${catalog.table} (name)
+           VALUES ($1)
+           RETURNING id, name`,
+          [body.name.trim()],
+        );
+        const row = result.rows[0];
+        return {
+          id: row.id,
+          newValues: row,
+          result: mapOption(row),
+        };
+      },
     );
-    return Response.json(
-      { option: mapOption(result.rows[0]) },
-      { status: 201 },
-    );
+    return Response.json({ option }, { status: 201 });
   } catch (error) {
     if (error.code === "23505") {
       return Response.json(
