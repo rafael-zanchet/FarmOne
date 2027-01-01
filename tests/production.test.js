@@ -203,19 +203,82 @@ describe("production server", () => {
       expect(forbiddenDashboard.headers.get("location")).toBe("/conta");
 
       const financeCookie = `${SESSION_COOKIE_NAME}=${financeToken}`;
-      const dashboard = await fetch(`${baseUrl}/financeiro`, {
+      const dashboard = await fetch(`${baseUrl}/financeiro/despesas`, {
         headers: { Cookie: financeCookie },
       });
       const dashboardHtml = await dashboard.text();
       expect(dashboard.status).toBe(200);
-      expect(dashboardHtml).toContain("Controle financeiro ERP");
+      expect(dashboardHtml).toContain('id="financial-title"');
+      expect(dashboardHtml).toContain("Lançamento de");
+      expect(dashboardHtml).toContain("despesas");
       expect(dashboardHtml).toContain("Cliente/fornecedor");
-      expect(dashboardHtml).toContain("Receitas");
       expect(dashboardHtml).toContain("Despesas");
-      expect(dashboardHtml).toContain("Saldo atual");
-      expect(dashboardHtml).toContain("Cliente / Fornecedor");
       expect(dashboardHtml).toContain("Importar NF-e por XML ou PDF");
-      expect(dashboardHtml).toContain("Cadastros auxiliares");
+
+      for (const [path, title] of [
+        ["/financeiro/receitas", "Lançamento de receitas"],
+        ["/financeiro/clientes-fornecedores", "Clientes/Fornecedores"],
+        ["/financeiro/categorias", "Categorias"],
+        ["/financeiro/formas-de-pagamento", "Formas de pagamento"],
+        ["/financeiro/centro-de-custo", "Centro de custo"],
+        ["/financeiro/contas-bancarias", "Contas bancárias"],
+      ]) {
+        const screen = await fetch(`${baseUrl}${path}`, {
+          headers: { Cookie: financeCookie },
+        });
+        expect(screen.status).toBe(200);
+        const screenHtml = await screen.text();
+        if (title.startsWith("Lançamento de ")) {
+          expect(screenHtml).toContain("Lançamento de");
+          expect(screenHtml).toContain(title.slice("Lançamento de ".length));
+        } else {
+          expect(screenHtml).toContain(title);
+        }
+      }
+
+      const categoryName = `Categoria E2E ${randomUUID()}`;
+      const categoryResponse = await fetch(
+        `${baseUrl}/api/v1/financial-options`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: financeCookie,
+          },
+          body: JSON.stringify({ kind: "categories", name: categoryName }),
+        },
+      );
+      expect(categoryResponse.status).toBe(201);
+      const categoryBody = await categoryResponse.json();
+      const categoryId = categoryBody.option.id;
+
+      const categoryUpdate = await fetch(
+        `${baseUrl}/api/v1/financial-options/${categoryId}?kind=categories`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: financeCookie,
+          },
+          body: JSON.stringify({
+            kind: "categories",
+            name: `${categoryName} editada`,
+          }),
+        },
+      );
+      expect(categoryUpdate.status).toBe(200);
+      expect((await categoryUpdate.json()).option.name).toBe(
+        `${categoryName} editada`,
+      );
+
+      const categoryDelete = await fetch(
+        `${baseUrl}/api/v1/financial-options/${categoryId}?kind=categories`,
+        {
+          method: "DELETE",
+          headers: { Cookie: financeCookie },
+        },
+      );
+      expect(categoryDelete.status).toBe(200);
 
       const anonymousImport = new FormData();
       anonymousImport.append(
@@ -274,6 +337,23 @@ describe("production server", () => {
       expect(counterpartyResponse.status).toBe(201);
       const counterpartyBody = await counterpartyResponse.json();
       counterpartyId = counterpartyBody.counterparty.id;
+
+      const counterpartyUpdate = await fetch(
+        `${baseUrl}/api/v1/counterparties/${counterpartyId}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: financeCookie,
+          },
+          body: JSON.stringify({
+            name: `${counterpartyName} editado`,
+            document: "12345678000199",
+            type: "both",
+          }),
+        },
+      );
+      expect(counterpartyUpdate.status).toBe(200);
 
       const created = await fetch(`${baseUrl}/api/v1/transactions`, {
         method: "POST",
@@ -354,6 +434,49 @@ describe("production server", () => {
       );
       expect(deleted.status).toBe(200);
       transactionId = null;
+
+      const counterpartyDelete = await fetch(
+        `${baseUrl}/api/v1/counterparties/${counterpartyId}`,
+        {
+          method: "DELETE",
+          headers: { Cookie: financeCookie },
+        },
+      );
+      expect(counterpartyDelete.status).toBe(200);
+
+      const auditResponse = await fetch(`${baseUrl}/api/v1/financial-audit`, {
+        headers: { Cookie: financeCookie },
+      });
+      expect(auditResponse.status).toBe(200);
+      const auditBody = await auditResponse.json();
+      const changes = auditBody.changes;
+      for (const [entityType, entityId] of [
+        ["categories", categoryId],
+        ["counterparties", counterpartyId],
+      ]) {
+        expect(
+          changes
+            .filter(
+              (change) =>
+                change.entity_type === entityType &&
+                change.entity_id === entityId &&
+                change.user_email === financeEmail &&
+                Number.isFinite(Date.parse(change.changed_at)),
+            )
+            .map((change) => change.action),
+        ).toEqual(expect.arrayContaining(["create", "update", "delete"]));
+      }
+      expect(
+        changes
+          .filter(
+            (change) =>
+              change.entity_type === "transactions" &&
+              change.user_email === financeEmail &&
+              Number.isFinite(Date.parse(change.changed_at)) &&
+              [createdBody.transaction.id].includes(change.entity_id),
+          )
+          .map((change) => change.action),
+      ).toEqual(expect.arrayContaining(["create", "update", "delete"]));
 
       const missing = await fetch(
         `${baseUrl}/api/v1/transactions/${createdBody.transaction.id}`,

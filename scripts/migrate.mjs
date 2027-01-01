@@ -13,6 +13,8 @@ const migrationPaths = [
   "db/migrations/003_financial_transactions.sql",
   "db/migrations/004_financial_counterparties.sql",
   "db/migrations/005_financial_catalogs.sql",
+  "db/migrations/006_financial_document_number.sql",
+  "db/migrations/007_financial_audit.sql",
 ];
 const pool = getPostgresPool();
 const client = await pool.connect();

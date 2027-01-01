@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import FinancialAuditLog from "./financial-audit-log.js";
 
 const emptyForm = {
   description: "",
@@ -20,7 +21,7 @@ const money = new Intl.NumberFormat("pt-BR", {
   currency: "BRL",
 });
 
-export default function FinancialDashboard() {
+export default function FinancialDashboard({ transactionType }) {
   const [transactions, setTransactions] = useState([]);
   const [counterparties, setCounterparties] = useState([]);
   const [financialOptions, setFinancialOptions] = useState({
@@ -29,28 +30,20 @@ export default function FinancialDashboard() {
     costCenters: [],
     bankAccounts: [],
   });
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState({ ...emptyForm, type: transactionType });
   const [editingId, setEditingId] = useState(null);
   const [importFile, setImportFile] = useState(null);
   const [importPreview, setImportPreview] = useState(null);
   const [isImporting, setIsImporting] = useState(false);
   const [filters, setFilters] = useState({
-    type: "",
+    type: transactionType,
     category: "",
     from: "",
     to: "",
   });
   const [message, setMessage] = useState("Carregando transações...");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [counterpartyForm, setCounterpartyForm] = useState({
-    name: "",
-    document: "",
-    type: "both",
-  });
-  const [optionForm, setOptionForm] = useState({
-    kind: "categories",
-    name: "",
-  });
+  const [auditRefreshKey, setAuditRefreshKey] = useState(0);
 
   async function loadTransactions(nextFilters = filters) {
     const params = new URLSearchParams();
@@ -74,7 +67,7 @@ export default function FinancialDashboard() {
           counterpartiesResponse,
           financialOptionsResponse,
         ] = await Promise.all([
-          fetch("/api/v1/transactions"),
+          fetch(`/api/v1/transactions?type=${transactionType}`),
           fetch("/api/v1/counterparties"),
           fetch("/api/v1/financial-options"),
         ]);
@@ -109,7 +102,7 @@ export default function FinancialDashboard() {
     }
 
     loadInitialData();
-  }, []);
+  }, [transactionType]);
 
   const totals = useMemo(() => {
     const income = transactions
@@ -123,66 +116,6 @@ export default function FinancialDashboard() {
 
   function updateForm(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
-  }
-
-  async function saveCounterparty(event) {
-    event.preventDefault();
-    setIsSubmitting(true);
-    setMessage("");
-    try {
-      const response = await fetch("/api/v1/counterparties", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(counterpartyForm),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        setMessage(result.error || "Não foi possível cadastrar.");
-        return;
-      }
-
-      setCounterparties((current) =>
-        [...current, result.counterparty].sort((a, b) =>
-          a.name.localeCompare(b.name, "pt-BR"),
-        ),
-      );
-      setCounterpartyForm({ name: "", document: "", type: "both" });
-      setMessage("Cliente ou fornecedor cadastrado.");
-    } catch {
-      setMessage("Não foi possível conectar ao servidor.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  async function saveFinancialOption(event) {
-    event.preventDefault();
-    setIsSubmitting(true);
-    setMessage("");
-    try {
-      const response = await fetch("/api/v1/financial-options", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(optionForm),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        setMessage(result.error || "Não foi possível cadastrar.");
-        return;
-      }
-      setFinancialOptions((current) => ({
-        ...current,
-        [optionForm.kind]: [...current[optionForm.kind], result.option].sort(
-          (a, b) => a.name.localeCompare(b.name, "pt-BR"),
-        ),
-      }));
-      setOptionForm((current) => ({ ...current, name: "" }));
-      setMessage("Cadastro financeiro incluído.");
-    } catch {
-      setMessage("Não foi possível conectar ao servidor.");
-    } finally {
-      setIsSubmitting(false);
-    }
   }
 
   async function saveTransaction(event) {
@@ -207,9 +140,10 @@ export default function FinancialDashboard() {
         return;
       }
 
-      setForm(emptyForm);
+      setForm({ ...emptyForm, type: transactionType });
       setEditingId(null);
       await loadTransactions(filters);
+      setAuditRefreshKey((current) => current + 1);
       setMessage(editingId ? "Transação atualizada." : "Transação cadastrada.");
     } catch (error) {
       setMessage(error.message || "Não foi possível conectar ao servidor.");
@@ -252,6 +186,7 @@ export default function FinancialDashboard() {
         return;
       }
       await loadTransactions(filters);
+      setAuditRefreshKey((current) => current + 1);
       setMessage("Transação excluída.");
     } catch {
       setMessage("Não foi possível conectar ao servidor.");
@@ -271,7 +206,7 @@ export default function FinancialDashboard() {
   }
 
   function clearFilters() {
-    const cleared = { type: "", category: "", from: "", to: "" };
+    const cleared = { type: transactionType, category: "", from: "", to: "" };
     setFilters(cleared);
     setMessage("");
     loadTransactions(cleared).catch((error) => setMessage(error.message));
@@ -337,102 +272,119 @@ export default function FinancialDashboard() {
         <header className="financial-header">
           <div>
             <p className="eyebrow">FarmOne Financeiro</p>
-            <h1 id="financial-title">Controle financeiro ERP</h1>
+            <h1 id="financial-title">
+              Lançamento de{" "}
+              {transactionType === "income" ? "receitas" : "despesas"}
+            </h1>
           </div>
-          <span className="financial-period">Visão geral</span>
+          <span className="financial-period">
+            {transactionType === "income" ? "Receitas" : "Despesas"}
+          </span>
         </header>
 
         <div className="summary-grid" aria-label="Resumo financeiro">
-          <article className="summary-card summary-income">
-            <span>Receitas</span>
-            <strong>{money.format(totals.income)}</strong>
+          <article className={`summary-card summary-${transactionType}`}>
+            <span>
+              Total de {transactionType === "income" ? "receitas" : "despesas"}
+            </span>
+            <strong>
+              {money.format(
+                transactionType === "income" ? totals.income : totals.expense,
+              )}
+            </strong>
           </article>
-          <article className="summary-card summary-expense">
-            <span>Despesas</span>
-            <strong>{money.format(totals.expense)}</strong>
-          </article>
-          <article className="summary-card summary-balance">
-            <span>Saldo atual</span>
-            <strong>{money.format(totals.balance)}</strong>
+          <article className="summary-card">
+            <span>Lançamentos</span>
+            <strong>{transactions.length}</strong>
           </article>
         </div>
 
-        <section className="financial-panel" aria-labelledby="nfe-import-title">
-          <div className="panel-heading">
-            <div>
-              <p className="eyebrow">Importação automática</p>
-              <h2 id="nfe-import-title">Importar NF-e por XML ou PDF</h2>
-            </div>
-            {importPreview && (
-              <button
-                className="primary-button"
-                type="button"
-                onClick={useImportedData}
-              >
-                Usar dados no lançamento
-              </button>
-            )}
-          </div>
-
-          <div
-            className="nfe-dropzone"
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => {
-              event.preventDefault();
-              importNfeFile(event.dataTransfer.files[0]);
-            }}
+        {transactionType === "expense" && (
+          <section
+            className="financial-panel"
+            aria-labelledby="nfe-import-title"
           >
-            <input
-              id="nfe-file"
-              className="nfe-file-input"
-              type="file"
-              accept=".xml,.pdf,application/xml,text/xml,application/pdf"
-              onChange={(event) => importNfeFile(event.target.files[0])}
-            />
-            <label htmlFor="nfe-file">
-              <strong>
-                {isImporting ? "Lendo documento..." : "Selecionar XML ou PDF"}
-              </strong>
-              <span>Arraste o arquivo aqui ou clique para escolher</span>
-              <small>Arquivos XML e DANFE PDF, até 10 MB</small>
-            </label>
-          </div>
-
-          {importFile && (
-            <p className="nfe-file-name">
-              Arquivo: <strong>{importFile.name}</strong>
-            </p>
-          )}
-
-          {importPreview && (
-            <div className="nfe-preview" aria-label="Prévia dos dados da NF-e">
+            <div className="panel-heading">
               <div>
-                <span>Fornecedor</span>
-                <strong>{importPreview.supplier || "Não identificado"}</strong>
+                <p className="eyebrow">Importação automática</p>
+                <h2 id="nfe-import-title">Importar NF-e por XML ou PDF</h2>
               </div>
-              <div>
-                <span>Nota</span>
-                <strong>{importPreview.number || "Não identificado"}</strong>
-              </div>
-              <div>
-                <span>Emissão</span>
-                <strong>
-                  {importPreview.date
-                    ? importPreview.date.split("-").reverse().join("/")
-                    : "Não identificada"}
-                </strong>
-              </div>
-              <div>
-                <span>Valor</span>
-                <strong>
-                  {importPreview.amount
-                    ? money.format(importPreview.amount)
-                    : "Não identificado"}
-                </strong>
-              </div>
+              {importPreview && (
+                <button
+                  className="primary-button"
+                  type="button"
+                  onClick={useImportedData}
+                >
+                  Usar dados no lançamento
+                </button>
+              )}
             </div>
-          )}
-        </section>
+
+            <div
+              className="nfe-dropzone"
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault();
+                importNfeFile(event.dataTransfer.files[0]);
+              }}
+            >
+              <input
+                id="nfe-file"
+                className="nfe-file-input"
+                type="file"
+                accept=".xml,.pdf,application/xml,text/xml,application/pdf"
+                onChange={(event) => importNfeFile(event.target.files[0])}
+              />
+              <label htmlFor="nfe-file">
+                <strong>
+                  {isImporting ? "Lendo documento..." : "Selecionar XML ou PDF"}
+                </strong>
+                <span>Arraste o arquivo aqui ou clique para escolher</span>
+                <small>Arquivos XML e DANFE PDF, até 10 MB</small>
+              </label>
+            </div>
+
+            {importFile && (
+              <p className="nfe-file-name">
+                Arquivo: <strong>{importFile.name}</strong>
+              </p>
+            )}
+
+            {importPreview && (
+              <div
+                className="nfe-preview"
+                aria-label="Prévia dos dados da NF-e"
+              >
+                <div>
+                  <span>Fornecedor</span>
+                  <strong>
+                    {importPreview.supplier || "Não identificado"}
+                  </strong>
+                </div>
+                <div>
+                  <span>Nota</span>
+                  <strong>{importPreview.number || "Não identificado"}</strong>
+                </div>
+                <div>
+                  <span>Emissão</span>
+                  <strong>
+                    {importPreview.date
+                      ? importPreview.date.split("-").reverse().join("/")
+                      : "Não identificada"}
+                  </strong>
+                </div>
+                <div>
+                  <span>Valor</span>
+                  <strong>
+                    {importPreview.amount
+                      ? money.format(importPreview.amount)
+                      : "Não identificado"}
+                  </strong>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
 
         <section
           className="financial-panel"
@@ -444,7 +396,9 @@ export default function FinancialDashboard() {
                 {editingId ? "Editando" : "Nova transação"}
               </p>
               <h2 id="transaction-form-title">
-                {editingId ? "Alterar lançamento" : "Cadastrar lançamento"}
+                {editingId
+                  ? "Alterar lançamento"
+                  : `Cadastrar ${transactionType === "income" ? "receita" : "despesa"}`}
               </h2>
             </div>
             {editingId && (
@@ -453,7 +407,7 @@ export default function FinancialDashboard() {
                 type="button"
                 onClick={() => {
                   setEditingId(null);
-                  setForm(emptyForm);
+                  setForm({ ...emptyForm, type: transactionType });
                 }}
               >
                 Cancelar edição
@@ -486,17 +440,7 @@ export default function FinancialDashboard() {
                 required
               />
             </label>
-            <label>
-              Tipo
-              <select
-                name="type"
-                value={form.type}
-                onChange={(event) => updateForm("type", event.target.value)}
-              >
-                <option value="income">Receita</option>
-                <option value="expense">Despesa</option>
-              </select>
-            </label>
+            <input type="hidden" name="type" value={transactionType} />
             <label>
               Categoria
               <select
@@ -611,128 +555,9 @@ export default function FinancialDashboard() {
               disabled={isSubmitting}
               type="submit"
             >
-              {editingId ? "Salvar alterações" : "Cadastrar transação"}
-            </button>
-          </form>
-        </section>
-
-        <section
-          className="financial-panel"
-          aria-labelledby="counterparty-form-title"
-        >
-          <div className="panel-heading">
-            <div>
-              <p className="eyebrow">Cadastro</p>
-              <h2 id="counterparty-form-title">Cliente / Fornecedor</h2>
-            </div>
-          </div>
-          <form className="transaction-form" onSubmit={saveCounterparty}>
-            <label>
-              Nome
-              <input
-                name="name"
-                value={counterpartyForm.name}
-                onChange={(event) =>
-                  setCounterpartyForm((current) => ({
-                    ...current,
-                    name: event.target.value,
-                  }))
-                }
-                maxLength={120}
-                required
-              />
-            </label>
-            <label>
-              Documento
-              <input
-                name="document"
-                value={counterpartyForm.document}
-                onChange={(event) =>
-                  setCounterpartyForm((current) => ({
-                    ...current,
-                    document: event.target.value,
-                  }))
-                }
-                maxLength={30}
-              />
-            </label>
-            <label>
-              Tipo
-              <select
-                name="type"
-                value={counterpartyForm.type}
-                onChange={(event) =>
-                  setCounterpartyForm((current) => ({
-                    ...current,
-                    type: event.target.value,
-                  }))
-                }
-              >
-                <option value="customer">Cliente</option>
-                <option value="supplier">Fornecedor</option>
-                <option value="both">Cliente e fornecedor</option>
-              </select>
-            </label>
-            <button
-              className="primary-button"
-              disabled={isSubmitting}
-              type="submit"
-            >
-              Cadastrar
-            </button>
-          </form>
-        </section>
-
-        <section
-          className="financial-panel"
-          aria-labelledby="financial-options-title"
-        >
-          <div className="panel-heading">
-            <div>
-              <p className="eyebrow">Cadastros auxiliares</p>
-              <h2 id="financial-options-title">
-                Categoria, pagamento e contas
-              </h2>
-            </div>
-          </div>
-          <form className="transaction-form" onSubmit={saveFinancialOption}>
-            <label>
-              Tipo de cadastro
-              <select
-                value={optionForm.kind}
-                onChange={(event) =>
-                  setOptionForm((current) => ({
-                    ...current,
-                    kind: event.target.value,
-                  }))
-                }
-              >
-                <option value="categories">Categoria</option>
-                <option value="paymentMethods">Forma de pagamento</option>
-                <option value="costCenters">Centro de custo</option>
-                <option value="bankAccounts">Conta bancária</option>
-              </select>
-            </label>
-            <label>
-              Nome
-              <input
-                value={optionForm.name}
-                onChange={(event) =>
-                  setOptionForm((current) => ({
-                    ...current,
-                    name: event.target.value,
-                  }))
-                }
-                maxLength={80}
-                required
-              />
-            </label>
-            <button
-              className="primary-button"
-              disabled={isSubmitting}
-              type="submit"
-            >
-              Cadastrar opção
+              {editingId
+                ? "Salvar alterações"
+                : `Cadastrar ${transactionType === "income" ? "receita" : "despesa"}`}
             </button>
           </form>
         </section>
@@ -750,27 +575,13 @@ export default function FinancialDashboard() {
           <div className="panel-heading">
             <div>
               <p className="eyebrow">Movimentações</p>
-              <h2 id="transactions-title">Transações</h2>
+              <h2 id="transactions-title">
+                {transactionType === "income" ? "Receitas" : "Despesas"}
+              </h2>
             </div>
           </div>
 
           <form className="transaction-filters" onSubmit={applyFilters}>
-            <label>
-              Tipo
-              <select
-                value={filters.type}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    type: event.target.value,
-                  }))
-                }
-              >
-                <option value="">Todos</option>
-                <option value="income">Receitas</option>
-                <option value="expense">Despesas</option>
-              </select>
-            </label>
             <label>
               Categoria
               <select
@@ -897,6 +708,7 @@ export default function FinancialDashboard() {
             )}
           </div>
         </section>
+        <FinancialAuditLog refreshKey={auditRefreshKey} />
       </section>
     </main>
   );

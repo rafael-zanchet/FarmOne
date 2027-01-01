@@ -47,7 +47,30 @@ export default function SiteNavigation() {
         {user && (
           <nav className="site-nav-links" aria-label="Menu principal">
             {(isAdministrator || permissions.includes("finance.manage")) && (
-              <Link href="/financeiro">Financeiro</Link>
+              <details className="site-finance-menu">
+                <summary>Financeiro</summary>
+                <div className="site-finance-menu-items">
+                  <Link href="/financeiro/despesas">
+                    Lançamento de despesas
+                  </Link>
+                  <Link href="/financeiro/receitas">
+                    Lançamento de receitas
+                  </Link>
+                  <Link href="/financeiro/clientes-fornecedores">
+                    Clientes/Fornecedores
+                  </Link>
+                  <Link href="/financeiro/categorias">Categorias</Link>
+                  <Link href="/financeiro/formas-de-pagamento">
+                    Formas de pagamento
+                  </Link>
+                  <Link href="/financeiro/centro-de-custo">
+                    Centro de custo
+                  </Link>
+                  <Link href="/financeiro/contas-bancarias">
+                    Contas bancárias
+                  </Link>
+                </div>
+              </details>
             )}
             {(isAdministrator || permissions.includes("users.manage")) && (
               <Link href="/admin/usuarios">Usuários</Link>
