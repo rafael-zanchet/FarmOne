@@ -3,12 +3,57 @@
 import { useEffect, useState } from "react";
 import FinancialAuditLog from "./financial-audit-log.js";
 
+const emptyCounterparty = {
+  name: "",
+  document: "",
+  type: "both",
+  active: true,
+  cpf: "",
+  rg: "",
+  birthDate: "",
+  cnpj: "",
+  legalName: "",
+  stateRegistration: "",
+  taxpayerType: "",
+  municipalRegistration: "",
+  email: "",
+  phone: "",
+  mobile: "",
+  postalCode: "",
+  address: "",
+  addressNumber: "",
+  complement: "",
+  neighborhood: "",
+  city: "",
+};
+
+const counterpartyFields = [
+  { key: "document", label: "Documento" },
+  { key: "cpf", label: "CPF" },
+  { key: "rg", label: "RG" },
+  { key: "birthDate", label: "Data de Nascimento", type: "date" },
+  { key: "cnpj", label: "CNPJ" },
+  { key: "legalName", label: "Razão Social" },
+  { key: "stateRegistration", label: "Inscrição Estadual" },
+  { key: "taxpayerType", label: "Tipo de Contribuinte" },
+  { key: "municipalRegistration", label: "Inscrição Municipal" },
+  { key: "email", label: "E-mail", type: "email" },
+  { key: "phone", label: "Telefone" },
+  { key: "mobile", label: "Celular" },
+  { key: "postalCode", label: "CEP" },
+  { key: "address", label: "Endereço" },
+  { key: "addressNumber", label: "Número" },
+  { key: "complement", label: "Complemento" },
+  { key: "neighborhood", label: "Bairro" },
+  { key: "city", label: "Cidade" },
+];
+
 const definitions = {
   counterparties: {
     title: "Clientes/Fornecedores",
     collection: "counterparties",
     endpoint: "/api/v1/counterparties",
-    defaultValues: { name: "", document: "", type: "both" },
+    defaultValues: emptyCounterparty,
   },
   categories: {
     title: "Categorias",
@@ -52,7 +97,11 @@ export default function FinancialCatalog({ kind }) {
   const [auditRefreshKey, setAuditRefreshKey] = useState(0);
 
   async function loadRecords() {
-    const response = await fetch(definition.endpoint);
+    const endpoint =
+      kind === "counterparties"
+        ? `${definition.endpoint}?includeInactive=true`
+        : definition.endpoint;
+    const response = await fetch(endpoint);
     const result = await response.json();
     if (!response.ok) {
       throw new Error(
@@ -66,7 +115,11 @@ export default function FinancialCatalog({ kind }) {
   useEffect(() => {
     async function loadInitialRecords() {
       try {
-        const response = await fetch(definition.endpoint);
+        const endpoint =
+          definition.collection === "counterparties"
+            ? `${definition.endpoint}?includeInactive=true`
+            : definition.endpoint;
+        const response = await fetch(endpoint);
         const result = await response.json();
         if (!response.ok) {
           throw new Error(
@@ -90,7 +143,9 @@ export default function FinancialCatalog({ kind }) {
     const isParty = kind === "counterparties";
     const payload = isParty ? form : { kind, name: form.name };
     const endpoint = isParty
-      ? definition.endpoint
+      ? editingId
+        ? `${definition.endpoint}/${editingId}`
+        : definition.endpoint
       : editingId
         ? `${definition.endpoint}/${editingId}?kind=${kind}`
         : definition.endpoint;
@@ -137,9 +192,28 @@ export default function FinancialCatalog({ kind }) {
     setForm(
       kind === "counterparties"
         ? {
+            ...emptyCounterparty,
             name: record.name,
             document: record.document || "",
             type: record.type,
+            active: record.active,
+            cpf: record.cpf || "",
+            rg: record.rg || "",
+            birthDate: record.birthDate || "",
+            cnpj: record.cnpj || "",
+            legalName: record.legalName || "",
+            stateRegistration: record.stateRegistration || "",
+            taxpayerType: record.taxpayerType || "",
+            municipalRegistration: record.municipalRegistration || "",
+            email: record.email || "",
+            phone: record.phone || "",
+            mobile: record.mobile || "",
+            postalCode: record.postalCode || "",
+            address: record.address || "",
+            addressNumber: record.addressNumber || "",
+            complement: record.complement || "",
+            neighborhood: record.neighborhood || "",
+            city: record.city || "",
           }
         : { name: record.name },
     );
@@ -234,19 +308,6 @@ export default function FinancialCatalog({ kind }) {
             {kind === "counterparties" && (
               <>
                 <label>
-                  Documento
-                  <input
-                    value={form.document}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        document: event.target.value,
-                      }))
-                    }
-                    maxLength={30}
-                  />
-                </label>
-                <label>
                   Tipo
                   <select
                     value={form.type}
@@ -262,6 +323,37 @@ export default function FinancialCatalog({ kind }) {
                     <option value="both">Cliente e fornecedor</option>
                   </select>
                 </label>
+                <label>
+                  Ativo
+                  <select
+                    value={String(form.active)}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        active: event.target.value === "true",
+                      }))
+                    }
+                  >
+                    <option value="true">Sim</option>
+                    <option value="false">Não</option>
+                  </select>
+                </label>
+                {counterpartyFields.map((field) => (
+                  <label key={field.key}>
+                    {field.label}
+                    <input
+                      type={field.type || "text"}
+                      value={form[field.key] || ""}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          [field.key]: event.target.value,
+                        }))
+                      }
+                      maxLength={field.type === "date" ? undefined : 200}
+                    />
+                  </label>
+                ))}
               </>
             )}
             <button
@@ -303,6 +395,7 @@ export default function FinancialCatalog({ kind }) {
                     <>
                       <th>Documento</th>
                       <th>Tipo</th>
+                      <th>Ativo</th>
                     </>
                   )}
                   <th>Ações</th>
@@ -314,8 +407,11 @@ export default function FinancialCatalog({ kind }) {
                     <td>{record.name}</td>
                     {kind === "counterparties" && (
                       <>
-                        <td>{record.document || "-"}</td>
+                        <td>
+                          {record.cpf || record.cnpj || record.document || "-"}
+                        </td>
                         <td>{partyTypes[record.type]}</td>
+                        <td>{record.active ? "Sim" : "Não"}</td>
                       </>
                     )}
                     <td>
@@ -327,14 +423,16 @@ export default function FinancialCatalog({ kind }) {
                         >
                           Editar
                         </button>
-                        <button
-                          className="danger-button"
-                          type="button"
-                          disabled={isSubmitting}
-                          onClick={() => deleteRecord(record)}
-                        >
-                          Excluir
-                        </button>
+                        {record.active && (
+                          <button
+                            className="danger-button"
+                            type="button"
+                            disabled={isSubmitting}
+                            onClick={() => deleteRecord(record)}
+                          >
+                            Excluir
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
